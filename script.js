@@ -2,86 +2,376 @@
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const supportsFineHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-  const projectData = {
-    schoolsafe: {
-      title: 'SchoolSafe',
-      summary:
-        'Sistem penjemputan siswa multi-sekolah yang membantu pihak sekolah mencatat, memverifikasi, dan mengaudit proses penjemputan siswa secara terstruktur.',
-      image: 'assets/schoolsafe-landing.png',
-      alt: 'Tampilan aplikasi SchoolSafe',
-      tech: ['Laravel 12', 'React', 'TypeScript', 'Inertia', 'MySQL', 'Pest / Vitest'],
-      contributions: [
-        'Menyusun alur role untuk Super Admin, School Admin, Gate Officer, Teacher, dan Parent.',
-        'Membangun alur pickup person, face profile, liveness challenge, dan pickup event dengan fokus pada logika backend.',
-        'Menerapkan isolasi data per sekolah, transaksi database, idempotency, rate limit, dan audit aktivitas.',
-        'Menyusun pengujian untuk authorization, tenant isolation, concurrency, dan alur bisnis utama.'
+  /* =========================================================
+     SINGLE SOURCE OF TRUTH: PROJECT CATALOG (EXACT ORDER)
+     ========================================================= */
+  const PROJECTS = [
+    {
+      id: 'bmc-qualityhub',
+      category: 'Aplikasi perusahaan · Manajemen dokumen',
+      title: 'BMC QualityHub',
+      role: 'Peran: Mengembangkan aplikasi web dalam program magang di PT Braja Mukti Cakra.',
+      cardSummary:
+        'Aplikasi pengelolaan dokumen yang saya kembangkan saat magang di PT Braja Mukti Cakra. Pengguna dapat memindai, mencari, dan mengarsipkan dokumen sesuai hak aksesnya.',
+      context:
+        'Dokumen perusahaan perlu tersimpan secara terstruktur agar pengguna dapat menemukan kembali berkas yang dibutuhkan.',
+      flow:
+        'Pengguna memindai atau mengunggah dokumen, melengkapi informasi, lalu menyimpannya. Setelah itu, dokumen dapat dicari, difilter, dan diarsipkan sesuai hak akses.',
+      featuresHeading: 'Fitur Utama',
+      features: [
+        'Pemindaian beberapa halaman dalam satu alur unggah',
+        'Pengaturan urutan foto dokumen sebelum disimpan',
+        'Pencarian dan filter dokumen sesuai hak akses',
+        'Pengelolaan kategori dokumen',
+        'Riwayat aktivitas pengguna'
       ],
-      focus:
-        'Refactoring controller dan halaman besar menjadi service, action, component, dan reusable hook.',
+      tech: ['Laravel', 'PHP', 'MariaDB', 'Blade', 'Alpine.js', 'Tailwind CSS'],
+      mediaDir: 'assets/projects/bmc-qualityhub',
+      actions: []
+    },
+    {
+      id: 'panitia-hub-rt03',
+      category: 'Aplikasi komunitas · Manajemen kegiatan',
+      title: 'Panitia Hub RT 03',
+      cardSummary:
+        'Website untuk membantu panitia RT 03 mengelola kegiatan 17 Agustus dan memudahkan warga melihat jadwal, lomba, pengumuman, serta hasil kegiatan.',
+      context:
+        'Saya membangun aplikasi ini untuk membantu serah terima kepanitiaan agar panitia berikutnya punya satu tempat untuk mengatur kegiatan mendatang dan menyampaikan informasi kepada warga.',
+      flow:
+        'Panitia mengelola lomba, mencatat peserta, memperbarui jadwal, lalu memublikasikan informasi yang dapat dibaca warga melalui portal warga untuk kegiatan mendatang.',
+      featuresHeading: 'Fitur Utama',
+      features: [
+        'Portal warga untuk melihat jadwal, lomba, pengumuman, dan hasil kegiatan',
+        'Pendaftaran peserta dan pengelolaan lomba',
+        'Jadwal kegiatan dan publikasi hasil lomba',
+        'Galeri dokumentasi dan pembagian tugas panitia',
+        'Pencatatan serta laporan keuangan di area internal panitia'
+      ],
+      tech: ['Laravel', 'PHP', 'Blade', 'Tailwind CSS', 'Vite'],
+      mediaDir: 'assets/projects/panitia-hub-rt03',
+      actions: []
+    },
+    {
+      id: 'schoolsafe',
+      category: 'Aplikasi sekolah · Sistem penjemputan',
+      title: 'SchoolSafe',
+      cardSummary:
+        'Sistem penjemputan siswa multi-sekolah dengan pengelolaan siswa, pickup person, verifikasi wajah, liveness, dan akses berbasis role.',
+      context:
+        'Sistem penjemputan siswa multi-sekolah yang membantu pihak sekolah mencatat, memverifikasi, dan mengaudit proses penjemputan siswa secara terstruktur.',
+      flow:
+        'Admin sekolah mengelola data siswa dan penjemput, sementara petugas gerbang memverifikasi identitas penjemput melalui profil wajah dan liveness challenge hingga pickup event tercatat.',
+      featuresHeading: 'Fitur & Kontribusi Utama',
+      features: [
+        'Alur role untuk Super Admin, School Admin, Gate Officer, Teacher, dan Parent',
+        'Pengelolaan pickup person, face profile, liveness challenge, dan pickup event',
+        'Isolasi data per sekolah, transaksi database, idempotency, rate limit, dan audit aktivitas',
+        'Pengujian authorization, tenant isolation, concurrency, dan alur bisnis utama'
+      ],
+      tech: ['Laravel 12', 'React', 'TypeScript', 'Inertia', 'MySQL', 'Pest / Vitest'],
+      staticImages: [{ src: 'assets/schoolsafe-landing.png', label: 'Tampilan aplikasi SchoolSafe' }],
+      liveUrl: 'https://imkul7.github.io/schoolsafe/',
       actions: [
         { label: 'Buka Live Demo', href: 'https://imkul7.github.io/schoolsafe/', primary: true },
         { label: 'Lihat GitHub', href: 'https://github.com/imKul7', primary: false }
       ]
     },
-    studyflow: {
+    {
+      id: 'studyflow',
+      category: 'Aplikasi produktivitas · Manajemen belajar',
       title: 'StudyFlow',
-      summary:
-        'Aplikasi manajemen belajar yang menyatukan perencanaan tugas, catatan, agenda, timer fokus, sesi belajar, analytics, dan dashboard admin.',
-      image: 'assets/studyflow-landing.png',
-      alt: 'Tampilan aplikasi StudyFlow',
-      tech: ['Laravel 12 API', 'Sanctum', 'React', 'TypeScript', 'Vite', 'MySQL'],
-      contributions: [
-        'Menghubungkan Laravel REST API dengan frontend React dan TypeScript.',
-        'Membangun CRUD subjects, tasks, notes, agendas, dan study sessions dengan fokus pada struktur API dan data.',
-        'Mengerjakan alur focus timer, analytics, profil pengguna, dan dashboard admin.',
-        'Menerapkan autentikasi bearer token menggunakan Laravel Sanctum.'
+      cardSummary:
+        'Aplikasi manajemen belajar dengan subject, task, catatan, agenda, focus timer, study session, analytics, dan dashboard admin.',
+      context:
+        'Aplikasi manajemen belajar yang menyatukan perencanaan tugas, catatan, agenda, timer fokus, sesi belajar, analytics, dan dashboard admin dalam satu antarmuka.',
+      flow:
+        'Pengguna masuk menggunakan autentikasi token Sanctum, membuat subject dan task, menjalankan sesi belajar dengan focus timer, lalu memantau ringkasan progres di analytics.',
+      featuresHeading: 'Fitur & Kontribusi Utama',
+      features: [
+        'Integrasi Laravel REST API dengan frontend React dan TypeScript',
+        'CRUD subjects, tasks, notes, agendas, dan study sessions',
+        'Focus timer, analytics belajar, profil pengguna, dan dashboard admin',
+        'Autentikasi bearer token menggunakan Laravel Sanctum'
       ],
-      focus:
-        'Memperkuat reset password dengan token/OTP, mengurangi penyimpanan token di localStorage, dan menambah feature test.',
+      tech: ['Laravel 12 API', 'Sanctum', 'React', 'TypeScript', 'Vite', 'MySQL'],
+      staticImages: [{ src: 'assets/studyflow-landing.png', label: 'Tampilan aplikasi StudyFlow' }],
+      liveUrl: 'https://studyflow.xo.je/',
       actions: [
         { label: 'Buka Live Demo', href: 'https://studyflow.xo.je/', primary: true },
         { label: 'Lihat GitHub', href: 'https://github.com/imKul7', primary: false }
       ]
     },
-    workout: {
+    {
+      id: 'workout',
+      category: 'Aplikasi kebugaran · Pelacakan latihan',
       title: 'WorkoutApp',
-      summary:
-        'Aplikasi kebugaran yang membantu pengguna memilih program latihan, menjalankan sesi workout, mencatat progres, dan memantau statistik profil.',
-      image: 'assets/workoutapp-landing.png',
-      alt: 'Tampilan aplikasi WorkoutApp',
-      tech: ['Laravel 9', 'Blade', 'JavaScript', 'Vite', 'MySQL'],
-      contributions: [
-        'Membangun alur register/login, pemilihan profil latihan, dan program Gym, Cardio, serta Calisthenics.',
-        'Mengembangkan workout session, pencatatan progres, serta penyelesaian sesi menggunakan database transaction.',
-        'Menampilkan perhitungan BMI, riwayat workout, statistik profil, dan tingkat penyelesaian.',
-        'Menerapkan pemeriksaan kepemilikan sesi dan validasi program di sisi backend.'
+      cardSummary:
+        'Aplikasi kebugaran untuk memilih program latihan, menjalankan workout session, mencatat progres, dan memantau statistik profil.',
+      context:
+        'Aplikasi kebugaran yang membantu pengguna memilih program latihan, menjalankan sesi workout, mencatat progres, dan memantau statistik profil secara teratur.',
+      flow:
+        'Pengguna mendaftar dan memilih program Gym, Cardio, atau Calisthenics, menjalankan sesi latihan, lalu menyelesaikan sesi untuk menyimpan progres dan statistik BMI.',
+      featuresHeading: 'Fitur & Kontribusi Utama',
+      features: [
+        'Alur register/login, pemilihan profil latihan, dan program Gym, Cardio, serta Calisthenics',
+        'Workout session, pencatatan progres, dan penyelesaian sesi berbasis database transaction',
+        'Perhitungan BMI, riwayat workout, statistik profil, dan tingkat penyelesaian',
+        'Pemeriksaan kepemilikan sesi dan validasi program di sisi backend'
       ],
-      focus:
-        'Melengkapi migration dan seeder domain, menambah feature test, serta memindahkan data latihan menjadi database-driven.',
+      tech: ['Laravel 9', 'Blade', 'JavaScript', 'Vite', 'MySQL'],
+      staticImages: [{ src: 'assets/workoutapp-landing.png', label: 'Tampilan aplikasi WorkoutApp' }],
+      liveUrl: 'https://workoutapp.xo.je/',
       actions: [
         { label: 'Buka Live Demo', href: 'https://workoutapp.xo.je/', primary: true },
         { label: 'Lihat GitHub', href: 'https://github.com/imKul7', primary: false }
       ]
     },
-    edugate: {
+    {
+      id: 'edugate',
+      category: 'Aplikasi kampus · Penerimaan mahasiswa baru',
       title: 'EduGate',
-      summary:
-        'Sistem penerimaan peserta didik dengan alur formulir admisi, unggah dokumen, pembayaran, verifikasi admin, seleksi, dan notifikasi.',
-      image: 'assets/edugate-landing.png',
-      alt: 'Tampilan aplikasi EduGate',
-      tech: ['Node.js', 'Express', 'React', 'Vite', 'MySQL', 'JWT', 'Multer'],
-      contributions: [
-        'Mengintegrasikan frontend React dengan backend Node.js dan Express.',
-        'Mengerjakan alur auth, admissions, documents, payments, selections, dan notifications.',
-        'Membuat dashboard pendaftar dan admin untuk menjalankan proses admisi end-to-end.',
-        'Menggunakan MySQL, JWT, dan Multer untuk pengelolaan data, autentikasi, dan unggah dokumen.'
+      cardSummary:
+        'Sistem penerimaan mahasiswa baru dengan formulir pendaftaran, unggah dokumen, pembayaran, verifikasi admin, seleksi, dan notifikasi.',
+      context:
+        'Sistem penerimaan mahasiswa baru yang menghubungkan pendaftaran online, pemilihan program studi, unggah berkas, pembayaran, verifikasi admin, seleksi, dan notifikasi dalam satu portal.',
+      flow:
+        'Calon mahasiswa mendaftar akun, mengisi formulir dan memilih program studi, mengunggah dokumen persyaratan, menyelesaikan pembayaran, lalu memantau hasil verifikasi dan seleksi.',
+      featuresHeading: 'Fitur & Kontribusi Utama',
+      features: [
+        'Integrasi frontend React dengan backend Node.js dan Express',
+        'Alur pendaftaran mahasiswa baru: auth, admissions, documents, payments, selections, dan notifications',
+        'Dashboard calon mahasiswa dan admin untuk proses penerimaan mahasiswa baru end-to-end',
+        'Pengelolaan data MySQL, autentikasi JWT, dan unggah dokumen dengan Multer'
       ],
-      focus:
-        'Menambahkan middleware verifikasi JWT dan role di backend, private file storage, validasi unggahan, rate limiting, dan pengujian otomatis.',
+      tech: ['Node.js', 'Express', 'React', 'Vite', 'MySQL', 'JWT', 'Multer'],
+      staticImages: [{ src: 'assets/edugate-landing.png', label: 'Tampilan aplikasi EduGate' }],
+      liveUrl: 'https://imkul7.github.io/edugate/',
       actions: [
         { label: 'Buka Live Demo', href: 'https://imkul7.github.io/edugate/', primary: true },
         { label: 'Lihat GitHub', href: 'https://github.com/imKul7/edugate', primary: false }
       ]
+    }
+  ];
+
+  const projectById = Object.fromEntries(PROJECTS.map((p) => [p.id, p]));
+
+  /* =========================================================
+     DROP-FILE-AND-REFRESH SCREENSHOT RESOLVER (WEBP > PNG > JPG > JPEG)
+     ========================================================= */
+  const MEDIA_SLOTS = ['cover', '01', '02', '03', '04', '05', '06'];
+  const MEDIA_EXTS = ['webp', 'png', 'jpg', 'jpeg'];
+  const slotCache = new Map();
+
+  const probeImage = (src) =>
+    new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img.naturalWidth > 0 ? src : null);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+
+  const resolveSlot = async (mediaDir, slot) => {
+    const cacheKey = `${mediaDir}/${slot}`;
+    if (slotCache.has(cacheKey)) return slotCache.get(cacheKey);
+    for (const ext of MEDIA_EXTS) {
+      const candidate = `${mediaDir}/${slot}.${ext}`;
+      const ok = await probeImage(candidate);
+      if (ok) {
+        slotCache.set(cacheKey, ok);
+        return ok;
+      }
+    }
+    slotCache.set(cacheKey, null);
+    return null;
+  };
+
+  const resolveProjectMedia = async (project) => {
+    if (!project) return [];
+    if (Array.isArray(project.staticImages) && project.staticImages.length) {
+      return project.staticImages;
+    }
+    if (!project.mediaDir) return [];
+    const results = await Promise.all(
+      MEDIA_SLOTS.map(async (slot) => {
+        const src = await resolveSlot(project.mediaDir, slot);
+        if (!src) return null;
+        const label =
+          slot === 'cover'
+            ? `${project.title} — Cover`
+            : `${project.title} — Tampilan ${slot}`;
+        return { src, label, slot };
+      })
+    );
+    return results.filter(Boolean);
+  };
+
+  /* =========================================================
+     DYNAMIC CATALOG, TECH STACK & STATS RENDERING
+     ========================================================= */
+  const normalizeTechName = (raw) => {
+    const clean = raw.trim();
+    if (/^laravel\b/i.test(clean)) return 'Laravel';
+    if (/^mysql$/i.test(clean)) return 'MySQL';
+    if (/^mariadb$/i.test(clean)) return 'MariaDB';
+    if (/^php$/i.test(clean)) return 'PHP';
+    if (/^blade$/i.test(clean)) return 'Blade';
+    if (/^alpine\.?js$/i.test(clean)) return 'Alpine.js';
+    if (/^tailwind/i.test(clean)) return 'Tailwind CSS';
+    if (/^vite$/i.test(clean)) return 'Vite';
+    if (/^react$/i.test(clean)) return 'React';
+    if (/^typescript$/i.test(clean)) return 'TypeScript';
+    if (/^inertia$/i.test(clean)) return 'Inertia';
+    if (/^javascript$/i.test(clean)) return 'JavaScript';
+    if (/^node\.?js$/i.test(clean)) return 'Node.js';
+    if (/^express$/i.test(clean)) return 'Express';
+    if (/^sanctum$/i.test(clean)) return 'Sanctum';
+    if (/^jwt$/i.test(clean)) return 'JWT';
+    if (/^multer$/i.test(clean)) return 'Multer';
+    if (/^pest/i.test(clean)) return 'Pest / Vitest';
+    return clean;
+  };
+
+  const TECH_META = {
+    Laravel: { code: 'LV', cls: 'tech-laravel', note: 'Fokus utama' },
+    PHP: { code: 'PHP', cls: 'tech-php', note: 'Fokus utama' },
+    MariaDB: { code: 'MDB', cls: 'tech-mariadb', note: 'Database' },
+    MySQL: { code: 'SQL', cls: 'tech-mysql', note: 'Database' },
+    Blade: { code: 'BL', cls: 'tech-blade', note: 'Templating' },
+    'Alpine.js': { code: 'AL', cls: 'tech-alpine', note: 'Interaksi UI' },
+    'Tailwind CSS': { code: 'TW', cls: 'tech-tailwind', note: 'Styling' },
+    Vite: { code: 'VT', cls: 'tech-vite', note: 'Build Tool' },
+    Sanctum: { code: 'SC', cls: 'tech-sanctum', note: 'Auth API' },
+    React: { code: 'RX', cls: 'tech-react', note: 'Frontend' },
+    TypeScript: { code: 'TS', cls: 'tech-ts', note: 'Frontend' },
+    Inertia: { code: 'IN', cls: 'tech-inertia', note: 'Full-Stack' },
+    JavaScript: { code: 'JS', cls: 'tech-js', note: 'Frontend' },
+    'Node.js': { code: 'ND', cls: 'tech-node', note: 'Backend' },
+    Express: { code: 'EX', cls: 'tech-express', note: 'Backend' },
+    JWT: { code: 'JWT', cls: 'tech-jwt', note: 'Auth API' },
+    Multer: { code: 'ML', cls: 'tech-multer', note: 'File Upload' },
+    'Pest / Vitest': { code: 'TS', cls: 'tech-pest', note: 'Testing' },
+    'REST API': { code: 'API', cls: 'tech-api', note: 'Integrasi' },
+    HTML5: { code: 'H5', cls: 'tech-html', note: 'Web Dasar' },
+    CSS3: { code: 'C3', cls: 'tech-css', note: 'Web Dasar' },
+    Postman: { code: 'PM', cls: 'tech-postman', note: 'API Testing' },
+    'Git & GitHub': { code: 'GT', cls: 'tech-git', note: 'Workflow' }
+  };
+
+  const renderCatalogAndStats = () => {
+    // 1. Sync stats dynamically from PROJECTS
+    const totalEl = document.getElementById('stat-total-projects');
+    const laravelEl = document.getElementById('stat-laravel-projects');
+    if (totalEl) totalEl.textContent = String(PROJECTS.length);
+    if (laravelEl) {
+      const laravelCount = PROJECTS.filter((p) =>
+        p.tech.some((t) => /laravel/i.test(t))
+      ).length;
+      laravelEl.textContent = String(laravelCount);
+    }
+
+    // 2. Render 6 project cards in exact order
+    const grid = document.getElementById('projects-grid');
+    if (grid) {
+      grid.innerHTML = '';
+      PROJECTS.forEach((project) => {
+        const card = document.createElement('article');
+        card.className = 'project-card';
+        card.dataset.projectId = project.id;
+
+        const thumb = document.createElement('div');
+        thumb.className = 'project-thumb';
+        const img = document.createElement('img');
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        img.width = 640;
+        img.height = 360;
+        img.alt = `Tampilan aplikasi ${project.title}`;
+
+        if (project.staticImages && project.staticImages[0]) {
+          img.src = project.staticImages[0].src;
+        } else {
+          thumb.hidden = true;
+        }
+        thumb.appendChild(img);
+
+        const body = document.createElement('div');
+        body.className = 'project-body';
+
+        const cat = document.createElement('p');
+        cat.className = 'project-category';
+        cat.textContent = project.category;
+
+        const heading = document.createElement('h3');
+        heading.textContent = project.title;
+
+        const desc = document.createElement('p');
+        desc.textContent = project.cardSummary;
+
+        const actions = document.createElement('div');
+        actions.className = 'project-actions';
+
+        const detailBtn = document.createElement('button');
+        detailBtn.type = 'button';
+        detailBtn.className = 'project-detail-btn';
+        detailBtn.dataset.openProject = project.id;
+        detailBtn.innerHTML =
+          '<span>Lihat Detail</span><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        actions.appendChild(detailBtn);
+
+        if (project.liveUrl) {
+          const liveLink = document.createElement('a');
+          liveLink.className = 'project-live-link';
+          liveLink.href = project.liveUrl;
+          liveLink.target = '_blank';
+          liveLink.rel = 'noopener noreferrer';
+          liveLink.textContent = 'Live Demo';
+          actions.appendChild(liveLink);
+        }
+
+        body.append(cat, heading, desc, actions);
+        card.append(thumb, body);
+        grid.appendChild(card);
+
+        // Auto-discover cover.{webp|png|jpg} for folder-based case studies
+        if (project.mediaDir) {
+          resolveSlot(project.mediaDir, 'cover').then((coverSrc) => {
+            if (coverSrc) {
+              img.src = coverSrc;
+              thumb.hidden = false;
+            }
+          });
+        }
+      });
+    }
+
+    // 3. Render normalized, deduplicated Tech Stack tab synced with PROJECTS
+    const techGrid = document.getElementById('tech-grid');
+    if (techGrid) {
+      const seen = new Map();
+      PROJECTS.forEach((p) => {
+        p.tech.forEach((raw) => {
+          const name = normalizeTechName(raw);
+          const key = name.toLowerCase();
+          if (!seen.has(key)) seen.set(key, name);
+        });
+      });
+      ['REST API', 'HTML5', 'CSS3', 'Postman', 'Git & GitHub'].forEach((extra) => {
+        const key = extra.toLowerCase();
+        if (!seen.has(key)) seen.set(key, extra);
+      });
+
+      techGrid.innerHTML = '';
+      seen.forEach((name) => {
+        const meta = TECH_META[name] || {
+          code: name.slice(0, 2).toUpperCase(),
+          cls: 'tech-api',
+          note: 'Teknologi'
+        };
+        const tile = document.createElement('div');
+        tile.className = 'tech-tile';
+        tile.innerHTML = `<span class="tech-badge ${meta.cls}">${meta.code}</span><strong>${name}</strong><small>${meta.note}</small>`;
+        techGrid.appendChild(tile);
+      });
     }
   };
 
@@ -1331,23 +1621,77 @@
   };
 
   /* =========================================================
-     8. FULL-PAGE PROJECT DETAIL VIEW (00:38 - 00:43)
+     8. FULL-PAGE PROJECT DETAIL VIEW & FULLSCREEN LIGHTBOX
      ========================================================= */
   const detailView = document.getElementById('project-detail-view');
+  const detailGrid = document.getElementById('detail-grid');
   const detailBackBtn = document.getElementById('detail-back-btn');
   const detailCrumb = document.getElementById('detail-crumb');
+  const detailCategory = document.getElementById('detail-category');
   const detailTitle = document.getElementById('detail-title');
-  const detailSummary = document.getElementById('detail-summary');
+  const detailRole = document.getElementById('detail-role');
+  const detailContext = document.getElementById('detail-context');
+  const detailFlowBlock = document.getElementById('detail-flow-block');
+  const detailFlow = document.getElementById('detail-flow');
+  const detailFeaturesHeading = document.getElementById('detail-features-heading');
+  const detailFeatures = document.getElementById('detail-features');
   const detailTech = document.getElementById('detail-tech');
-  const detailContributions = document.getElementById('detail-contributions');
-  const detailFocus = document.getElementById('detail-focus');
   const detailActions = document.getElementById('detail-actions');
+  const detailVisual = document.getElementById('detail-visual');
+  const detailMainTrigger = document.getElementById('detail-main-trigger');
   const detailImage = document.getElementById('detail-image');
+  const detailGallery = document.getElementById('detail-gallery');
+
+  const lightbox = document.getElementById('image-lightbox');
+  const lightboxImg = document.getElementById('lightbox-img');
+  const lightboxCaption = document.getElementById('lightbox-caption');
+  const lightboxPrev = document.getElementById('lightbox-prev');
+  const lightboxNext = document.getElementById('lightbox-next');
+  const lightboxClose = document.getElementById('lightbox-close');
 
   let returnState = { scrollY: 0, tab: 'proyek', triggerEl: null };
+  let detailRenderSeq = 0;
+  let currentImages = [];
+  let currentImageIndex = 0;
+
+  const setActiveDetailImage = (index) => {
+    if (!currentImages.length || !detailImage) return;
+    currentImageIndex = (index + currentImages.length) % currentImages.length;
+    const item = currentImages[currentImageIndex];
+    detailImage.src = item.src;
+    detailImage.alt = item.label;
+    if (detailGallery) {
+      detailGallery.querySelectorAll('.gallery-thumb').forEach((btn, idx) => {
+        btn.classList.toggle('is-active', idx === currentImageIndex);
+      });
+    }
+  };
+
+  const renderLightboxImage = (index) => {
+    if (!currentImages.length || !lightboxImg) return;
+    currentImageIndex = (index + currentImages.length) % currentImages.length;
+    const item = currentImages[currentImageIndex];
+    lightboxImg.src = item.src;
+    lightboxImg.alt = item.label;
+    if (lightboxCaption) {
+      lightboxCaption.textContent =
+        currentImages.length > 1
+          ? `${item.label} (${currentImageIndex + 1}/${currentImages.length})`
+          : item.label;
+    }
+    const multi = currentImages.length > 1;
+    if (lightboxPrev) lightboxPrev.hidden = !multi;
+    if (lightboxNext) lightboxNext.hidden = !multi;
+  };
+
+  const openLightbox = (index) => {
+    if (!lightbox || !currentImages.length) return;
+    renderLightboxImage(index);
+    if (!lightbox.open) lightbox.showModal();
+  };
 
   const openProjectDetail = (key, { pushHash = true, triggerEl = null } = {}) => {
-    const data = projectData[key];
+    const data = projectById[key];
     if (!data || !detailView) return;
 
     if (detailView.hidden) {
@@ -1358,35 +1702,77 @@
       };
     }
 
+    detailRenderSeq += 1;
+    const seq = detailRenderSeq;
+    currentImages = [];
+    currentImageIndex = 0;
+
     if (detailCrumb) detailCrumb.textContent = data.title;
+    if (detailCategory) detailCategory.textContent = data.category || '';
     if (detailTitle) detailTitle.textContent = data.title;
-    if (detailSummary) detailSummary.textContent = data.summary;
-    if (detailFocus) detailFocus.textContent = data.focus;
 
-    if (detailImage) {
-      detailImage.src = data.image;
-      detailImage.alt = data.alt;
+    if (detailRole) {
+      if (data.role) {
+        detailRole.textContent = data.role;
+        detailRole.hidden = false;
+      } else {
+        detailRole.textContent = '';
+        detailRole.hidden = true;
+      }
     }
 
-    if (detailTech) {
-      detailTech.innerHTML = data.tech
-        .map((item) => `<span class="detail-tech-chip">${item}</span>`)
-        .join('');
+    if (detailContext) detailContext.textContent = data.context || data.cardSummary;
+
+    if (detailFlowBlock && detailFlow) {
+      if (data.flow) {
+        detailFlow.textContent = data.flow;
+        detailFlowBlock.hidden = false;
+      } else {
+        detailFlowBlock.hidden = true;
+      }
     }
 
-    if (detailContributions) {
-      detailContributions.innerHTML = data.contributions
+    if (detailFeaturesHeading) {
+      detailFeaturesHeading.textContent = data.featuresHeading || 'Fitur Utama';
+    }
+
+    if (detailFeatures) {
+      detailFeatures.innerHTML = (data.features || [])
         .map((item) => `<li>${item}</li>`)
         .join('');
     }
 
-    if (detailActions) {
-      detailActions.innerHTML = data.actions
-        .map(
-          (act) =>
-            `<a class="btn ${act.primary ? 'btn-primary' : 'btn-secondary'}" href="${act.href}" target="_blank" rel="noopener noreferrer">${act.label}</a>`
-        )
+    if (detailTech) {
+      detailTech.innerHTML = (data.tech || [])
+        .map((item) => `<span class="detail-tech-chip">${item}</span>`)
         .join('');
+    }
+
+    if (detailActions) {
+      if (data.actions && data.actions.length) {
+        detailActions.innerHTML = data.actions
+          .map(
+            (act) =>
+              `<a class="btn ${act.primary ? 'btn-primary' : 'btn-secondary'}" href="${act.href}" target="_blank" rel="noopener noreferrer">${act.label}</a>`
+          )
+          .join('');
+        detailActions.hidden = false;
+      } else {
+        detailActions.innerHTML = '';
+        detailActions.hidden = true;
+      }
+    }
+
+    // Hide visual area cleanly until this project's images resolve (prevents stale previous images)
+    if (detailVisual) detailVisual.hidden = true;
+    if (detailGrid) detailGrid.classList.add('is-text-only');
+    if (detailGallery) {
+      detailGallery.innerHTML = '';
+      detailGallery.hidden = true;
+    }
+    if (detailImage) {
+      detailImage.removeAttribute('src');
+      detailImage.alt = '';
     }
 
     detailView.hidden = false;
@@ -1398,10 +1784,51 @@
     }
 
     detailBackBtn?.focus({ preventScroll: true });
+
+    // Resolve static or drop-in folder screenshots asynchronously with race-condition guard
+    resolveProjectMedia(data).then((images) => {
+      if (seq !== detailRenderSeq || detailView.hidden) return;
+      currentImages = images;
+      if (!images.length) {
+        if (detailVisual) detailVisual.hidden = true;
+        if (detailGrid) detailGrid.classList.add('is-text-only');
+        return;
+      }
+
+      if (detailVisual) detailVisual.hidden = false;
+      if (detailGrid) detailGrid.classList.remove('is-text-only');
+      setActiveDetailImage(0);
+
+      if (detailGallery) {
+        if (images.length > 1) {
+          detailGallery.innerHTML = '';
+          images.forEach((item, idx) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `gallery-thumb${idx === 0 ? ' is-active' : ''}`;
+            btn.setAttribute('aria-label', `Lihat ${item.label}`);
+            const thumbImg = document.createElement('img');
+            thumbImg.src = item.src;
+            thumbImg.alt = item.label;
+            btn.appendChild(thumbImg);
+            btn.addEventListener('click', () => {
+              setActiveDetailImage(idx);
+              openLightbox(idx);
+            });
+            detailGallery.appendChild(btn);
+          });
+          detailGallery.hidden = false;
+        } else {
+          detailGallery.hidden = true;
+        }
+      }
+    });
   };
 
   const closeProjectDetail = ({ updateHash = true } = {}) => {
     if (!detailView || detailView.hidden) return;
+    if (lightbox?.open) lightbox.close();
+    detailRenderSeq += 1;
     detailView.hidden = true;
     document.body.classList.remove('detail-open');
 
@@ -1418,10 +1845,21 @@
   };
 
   const initProjectDetail = () => {
-    document.querySelectorAll('[data-open-project]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        openProjectDetail(btn.dataset.openProject, { pushHash: true, triggerEl: btn });
-      });
+    document.addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-open-project]');
+      if (!btn) return;
+      const key = btn.dataset.openProject;
+      if (projectById[key]) {
+        openProjectDetail(key, { pushHash: true, triggerEl: btn });
+      }
+    });
+
+    detailMainTrigger?.addEventListener('click', () => openLightbox(currentImageIndex));
+    lightboxPrev?.addEventListener('click', () => renderLightboxImage(currentImageIndex - 1));
+    lightboxNext?.addEventListener('click', () => renderLightboxImage(currentImageIndex + 1));
+    lightboxClose?.addEventListener('click', () => lightbox?.close());
+    lightbox?.addEventListener('click', (event) => {
+      if (event.target === lightbox) lightbox.close();
     });
 
     detailBackBtn?.addEventListener('click', () => {
@@ -1433,6 +1871,11 @@
     });
 
     document.addEventListener('keydown', (event) => {
+      if (lightbox?.open) {
+        if (event.key === 'ArrowLeft') renderLightboxImage(currentImageIndex - 1);
+        if (event.key === 'ArrowRight') renderLightboxImage(currentImageIndex + 1);
+        return;
+      }
       if (event.key === 'Escape' && detailView && !detailView.hidden) {
         closeProjectDetail({ updateHash: true });
       }
@@ -1450,14 +1893,14 @@
 
     if (window.location.hash.startsWith('#proyek/')) {
       const key = window.location.hash.replace('#proyek/', '');
-      if (projectData[key]) {
+      if (projectById[key]) {
         openProjectDetail(key, { pushHash: false });
       }
     }
   };
 
   /* =========================================================
-     9. CONTACT FORM (REAL WHATSAPP & EMAIL ACTIONS)
+     9. CONTACT FORM (WHATSAPP EMAIL-OPTIONAL + EMAIL PATH)
      ========================================================= */
   const initContactForm = () => {
     const form = document.getElementById('contact-form');
@@ -1465,20 +1908,30 @@
     const emailBtn = document.getElementById('send-email-btn');
     if (!form) return;
 
-    const getValidatedValues = () => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    const validateForm = ({ requireEmail = false } = {}) => {
       const name = form.elements.name.value.trim();
       const email = form.elements.email.value.trim();
       const message = form.elements.message.value.trim();
 
-      if (!name || !email || !message) {
+      if (!name || !message) {
         if (feedback) {
-          feedback.textContent = 'Mohon lengkapi nama, email, dan pesan terlebih dahulu.';
+          feedback.textContent = 'Mohon lengkapi nama dan pesan terlebih dahulu.';
           feedback.classList.add('is-error');
         }
         return null;
       }
 
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (requireEmail && !email) {
+        if (feedback) {
+          feedback.textContent = 'Mohon isi alamat email Anda untuk mengirim lewat Email.';
+          feedback.classList.add('is-error');
+        }
+        return null;
+      }
+
+      if (email && !emailRegex.test(email)) {
         if (feedback) {
           feedback.textContent = 'Format email belum valid. Contoh: nama@email.com';
           feedback.classList.add('is-error');
@@ -1492,24 +1945,27 @@
 
     form.addEventListener('submit', (event) => {
       event.preventDefault();
-      const values = getValidatedValues();
+      const values = validateForm({ requireEmail: false });
       if (!values) return;
-      const text = `Halo Dwi, saya ${values.name} (${values.email}).\n\n${values.message}`;
+      const intro = values.email
+        ? `Halo Dwi, saya ${values.name} (${values.email}).`
+        : `Halo Dwi, saya ${values.name}.`;
+      const text = `${intro}\n\n${values.message}`;
       const url = `https://wa.me/6281283332378?text=${encodeURIComponent(text)}`;
       window.open(url, '_blank', 'noopener,noreferrer');
       if (feedback) {
-        feedback.textContent = 'Membuka WhatsApp dengan pesan Anda...';
+        feedback.textContent = 'Membuka draf WhatsApp dengan pesan Anda...';
       }
     });
 
     emailBtn?.addEventListener('click', () => {
-      const values = getValidatedValues();
+      const values = validateForm({ requireEmail: true });
       if (!values) return;
       const subject = `Pesan Portofolio dari ${values.name}`;
       const body = `Halo Dwi,\n\nNama: ${values.name}\nEmail: ${values.email}\n\n${values.message}`;
       window.location.href = `mailto:raffikuldwi@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
       if (feedback) {
-        feedback.textContent = 'Membuka aplikasi email Anda...';
+        feedback.textContent = 'Membuka draf aplikasi email Anda...';
       }
     });
   };
@@ -1520,6 +1976,7 @@
   const yearEl = document.getElementById('year');
   if (yearEl) yearEl.textContent = String(new Date().getFullYear());
 
+  renderCatalogAndStats();
   initParticlesAndMeteors();
   initLanyardCard();
   initCursorLighting();
