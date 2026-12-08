@@ -1,5 +1,6 @@
 (() => {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const supportsFineHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
   const projectData = {
     schoolsafe: {
@@ -84,20 +85,28 @@
     }
   };
 
+  const heroReadyListeners = [];
+  const onHeroReady = (fn) => heroReadyListeners.push(fn);
+  const triggerHeroReady = () => {
+    heroReadyListeners.forEach((fn) => fn());
+  };
+
   /* =========================================================
      1. PRELOADER (00:00 - 00:04)
      ========================================================= */
   const preloader = document.getElementById('preloader');
   const preloaderValue = document.getElementById('preloader-value');
   const preloaderFill = document.getElementById('preloader-fill');
-  let onHeroReadyCallback = null;
 
   const finishPreloader = (instant = false) => {
-    if (!preloader) return;
+    if (!preloader) {
+      triggerHeroReady();
+      return;
+    }
     if (instant) {
       preloader.remove();
       document.body.classList.remove('is-loading');
-      if (typeof onHeroReadyCallback === 'function') onHeroReadyCallback();
+      triggerHeroReady();
       return;
     }
     if (preloaderValue) preloaderValue.textContent = '100';
@@ -108,9 +117,9 @@
       try {
         sessionStorage.setItem('drr_preloader_seen', '1');
       } catch (_) {}
-      if (typeof onHeroReadyCallback === 'function') onHeroReadyCallback();
+      triggerHeroReady();
       window.setTimeout(() => preloader.remove(), 500);
-    }, 180);
+    }, 160);
   };
 
   const initPreloader = () => {
@@ -151,17 +160,16 @@
       img.src = src;
     });
 
-    // Safety ceiling so preloader never stalls on slow connections
     const maxTimeout = window.setTimeout(() => {
       targetPercent = 100;
-    }, 2200);
+    }, 2000);
 
     const tick = () => {
       if (done) return;
       if (document.readyState === 'complete' && loadedCount >= criticalAssets.length) {
         targetPercent = 100;
       }
-      const step = Math.max(1.2, (targetPercent - displayedPercent) * 0.16);
+      const step = Math.max(1.4, (targetPercent - displayedPercent) * 0.18);
       displayedPercent = Math.min(targetPercent, displayedPercent + step);
       const rounded = Math.round(displayedPercent);
       if (preloaderValue) preloaderValue.textContent = String(rounded);
@@ -180,9 +188,9 @@
   };
 
   /* =========================================================
-     2. SUBTLE SPARSE STARFIELD PARTICLES
+     2. BACKGROUND STARS & CRISP DIAGONAL FALLING METEORS
      ========================================================= */
-  const initParticles = () => {
+  const initParticlesAndMeteors = () => {
     const canvas = document.getElementById('bg-particles');
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -191,8 +199,12 @@
     let width = 0;
     let height = 0;
     let stars = [];
-    let shootingStar = null;
+    let meteor = null;
     let rafId = 0;
+    let nextMeteorAt = Number.POSITIVE_INFINITY;
+    let isRunning = false;
+
+    const isMobile = () => width <= 760;
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -202,14 +214,19 @@
       canvas.height = Math.floor(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const count = Math.min(55, Math.max(24, Math.floor((width * height) / 26000)));
+      const count = isMobile()
+        ? Math.min(28, Math.max(16, Math.floor((width * height) / 22000)))
+        : Math.min(54, Math.max(26, Math.floor((width * height) / 28000)));
+
       stars = Array.from({ length: count }, () => ({
         x: Math.random() * width,
         y: Math.random() * height,
-        r: Math.random() * 1.15 + 0.35,
-        a: Math.random() * 0.45 + 0.12,
-        vy: Math.random() * 0.08 + 0.02
+        r: Math.random() * 1.1 + 0.35,
+        a: Math.random() * 0.42 + 0.14,
+        vy: Math.random() * 0.06 + 0.015
       }));
+
+      if (reducedMotion) drawStatic();
     };
 
     const drawStatic = () => {
@@ -222,24 +239,45 @@
       }
     };
 
-    const spawnShootingStar = () => {
-      if (shootingStar || Math.random() > 0.004) return;
-      shootingStar = {
-        x: Math.random() * width * 0.75 + width * 0.1,
-        y: Math.random() * height * 0.45,
-        vx: -4.2 - Math.random() * 2,
-        vy: 2.2 + Math.random() * 1.2,
+    const spawnMeteor = () => {
+      const mobile = isMobile();
+      // Diagonal from upper-right toward lower-left
+      const angleDeg = 138 + Math.random() * 12; // 138deg - 150deg
+      const rad = (angleDeg * Math.PI) / 180;
+      const speed = mobile ? 7.5 + Math.random() * 2 : 10.5 + Math.random() * 3.5;
+      const tailLen = mobile ? 95 + Math.random() * 35 : 155 + Math.random() * 65;
+
+      const startX = width * (0.48 + Math.random() * 0.56);
+      const startY = -20 + Math.random() * (height * 0.34);
+
+      meteor = {
+        x: startX,
+        y: startY,
+        vx: Math.cos(rad) * speed,
+        vy: Math.sin(rad) * speed,
+        ux: Math.cos(rad),
+        uy: Math.sin(rad),
+        tailLen,
         life: 0,
-        maxLife: 42
+        maxLife: mobile ? 42 + Math.random() * 12 : 52 + Math.random() * 18
       };
     };
 
-    const loop = () => {
-      if (document.hidden) {
-        rafId = requestAnimationFrame(loop);
-        return;
+    const scheduleNextMeteor = (now, first = false) => {
+      if (first) {
+        nextMeteorAt = now + 1350; // First meteor ~1.35s after hero is ready
+      } else {
+        const minGap = isMobile() ? 7500 : 4800;
+        const span = isMobile() ? 5000 : 4200;
+        nextMeteorAt = now + minGap + Math.random() * span;
       }
+    };
+
+    const frame = (now) => {
+      if (!isRunning) return;
       ctx.clearRect(0, 0, width, height);
+
+      // Subtle sparse stars
       for (const s of stars) {
         s.y += s.vy;
         if (s.y > height + 4) {
@@ -252,168 +290,481 @@
         ctx.fill();
       }
 
-      spawnShootingStar();
-      if (shootingStar) {
-        shootingStar.x += shootingStar.vx;
-        shootingStar.y += shootingStar.vy;
-        shootingStar.life += 1;
-        const alpha = Math.max(0, 1 - shootingStar.life / shootingStar.maxLife) * 0.5;
-        const grad = ctx.createLinearGradient(
-          shootingStar.x,
-          shootingStar.y,
-          shootingStar.x - shootingStar.vx * 12,
-          shootingStar.y - shootingStar.vy * 12
-        );
-        grad.addColorStop(0, `rgba(147, 197, 253, ${alpha})`);
-        grad.addColorStop(1, 'rgba(147, 197, 253, 0)');
-        ctx.strokeStyle = grad;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(shootingStar.x, shootingStar.y);
-        ctx.lineTo(shootingStar.x - shootingStar.vx * 12, shootingStar.y - shootingStar.vy * 12);
-        ctx.stroke();
-        if (shootingStar.life >= shootingStar.maxLife) shootingStar = null;
+      // Single crisp diagonal meteor
+      if (!meteor && now >= nextMeteorAt) {
+        spawnMeteor();
       }
 
-      rafId = requestAnimationFrame(loop);
+      if (meteor) {
+        meteor.x += meteor.vx;
+        meteor.y += meteor.vy;
+        meteor.life += 1;
+
+        const progress = meteor.life / meteor.maxLife;
+        const fadeIn = Math.min(1, progress * 5);
+        const fadeOut = Math.max(0, 1 - Math.max(0, (progress - 0.65) / 0.35));
+        const alpha = fadeIn * fadeOut;
+
+        const tailX = meteor.x - meteor.ux * meteor.tailLen;
+        const tailY = meteor.y - meteor.uy * meteor.tailLen;
+
+        // Tapered luminous tail
+        const grad = ctx.createLinearGradient(meteor.x, meteor.y, tailX, tailY);
+        grad.addColorStop(0, `rgba(239, 246, 255, ${(alpha * 0.95).toFixed(3)})`);
+        grad.addColorStop(0.18, `rgba(96, 165, 250, ${(alpha * 0.72).toFixed(3)})`);
+        grad.addColorStop(0.55, `rgba(37, 99, 235, ${(alpha * 0.24).toFixed(3)})`);
+        grad.addColorStop(1, 'rgba(37, 99, 235, 0)');
+
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = isMobile() ? 1.5 : 1.9;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(meteor.x, meteor.y);
+        ctx.lineTo(tailX, tailY);
+        ctx.stroke();
+
+        // Bright small head + tight blue halo
+        const headGlow = ctx.createRadialGradient(meteor.x, meteor.y, 0.5, meteor.x, meteor.y, 9);
+        headGlow.addColorStop(0, `rgba(255, 255, 255, ${(alpha * 0.95).toFixed(3)})`);
+        headGlow.addColorStop(0.35, `rgba(147, 197, 253, ${(alpha * 0.55).toFixed(3)})`);
+        headGlow.addColorStop(1, 'rgba(59, 130, 246, 0)');
+        ctx.fillStyle = headGlow;
+        ctx.beginPath();
+        ctx.arc(meteor.x, meteor.y, 9, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(meteor.x, meteor.y, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (meteor.life >= meteor.maxLife || meteor.x < -120 || meteor.y > height + 120) {
+          meteor = null;
+          scheduleNextMeteor(now, false);
+        }
+      }
+
+      rafId = requestAnimationFrame(frame);
+    };
+
+    const start = () => {
+      if (reducedMotion || isRunning || document.hidden) return;
+      isRunning = true;
+      rafId = requestAnimationFrame(frame);
+    };
+
+    const stop = () => {
+      isRunning = false;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = 0;
     };
 
     resize();
     window.addEventListener('resize', resize, { passive: true });
-    if (reducedMotion) {
-      drawStatic();
-    } else {
-      rafId = requestAnimationFrame(loop);
-    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        stop();
+      } else if (!reducedMotion) {
+        scheduleNextMeteor(performance.now(), false);
+        start();
+      }
+    });
 
-    return () => cancelAnimationFrame(rafId);
+    onHeroReady(() => {
+      if (!reducedMotion) {
+        scheduleNextMeteor(performance.now(), true);
+        start();
+      }
+    });
   };
 
   /* =========================================================
-     3. INTERACTIVE LANYARD ID CARD PHYSICS
+     3. UNIFIED SURFACE CURSOR LIGHTING (HOVER + FINE POINTER)
+     ========================================================= */
+  const initCursorLighting = () => {
+    if (!supportsFineHover || reducedMotion) return;
+
+    // Smoothly lagging cobalt spotlight in Hero
+    const hero = document.getElementById('beranda');
+    const heroLight = document.getElementById('hero-cursor-light');
+    if (hero && heroLight) {
+      let targetX = hero.clientWidth * 0.45;
+      let targetY = hero.clientHeight * 0.4;
+      let curX = targetX;
+      let curY = targetY;
+      let active = false;
+      let rafId = 0;
+
+      const tickHeroLight = () => {
+        curX += (targetX - curX) * 0.11;
+        curY += (targetY - curY) * 0.11;
+        heroLight.style.setProperty('--hx', `${curX.toFixed(1)}px`);
+        heroLight.style.setProperty('--hy', `${curY.toFixed(1)}px`);
+
+        const dist = Math.hypot(targetX - curX, targetY - curY);
+        if (active || dist > 0.6) {
+          rafId = requestAnimationFrame(tickHeroLight);
+        } else {
+          rafId = 0;
+        }
+      };
+
+      const ensureRunning = () => {
+        if (!rafId && !document.hidden) {
+          rafId = requestAnimationFrame(tickHeroLight);
+        }
+      };
+
+      hero.addEventListener(
+        'pointermove',
+        (event) => {
+          const rect = hero.getBoundingClientRect();
+          targetX = event.clientX - rect.left;
+          targetY = event.clientY - rect.top;
+          if (!active) {
+            active = true;
+            heroLight.classList.add('is-active');
+          }
+          ensureRunning();
+        },
+        { passive: true }
+      );
+
+      hero.addEventListener('pointerleave', () => {
+        active = false;
+        heroLight.classList.remove('is-active');
+      });
+    }
+
+    // Local edge reflection on buttons, navbar capsule, project cards, and direct rows
+    const interactiveSurfaces = document.querySelectorAll(
+      '.btn, .project-card, .direct-row, .nav-capsule'
+    );
+
+    interactiveSurfaces.forEach((el) => {
+      el.addEventListener(
+        'pointermove',
+        (event) => {
+          const rect = el.getBoundingClientRect();
+          const x = event.clientX - rect.left;
+          const y = event.clientY - rect.top;
+          el.style.setProperty('--mx', `${x.toFixed(1)}px`);
+          el.style.setProperty('--my', `${y.toFixed(1)}px`);
+          el.style.setProperty('--spot-alpha', '1');
+        },
+        { passive: true }
+      );
+
+      el.addEventListener('pointerleave', () => {
+        el.style.setProperty('--spot-alpha', '0');
+      });
+    });
+  };
+
+  /* =========================================================
+     4. INTERACTIVE LANYARD ID CARD (CONNECTED SVG STRAP + WEIGHTED PHYSICS)
      ========================================================= */
   const initLanyardCard = () => {
-    const rig = document.getElementById('lanyard-rig');
+    const stage = document.getElementById('lanyard-stage');
+    const unit = document.getElementById('lanyard-card-unit');
     const card = document.getElementById('id-card');
-    if (!rig || !card) return;
+    const lineShadow = document.getElementById('lanyard-line-shadow');
+    const lineMain = document.getElementById('lanyard-line-main');
+    const lineStitch = document.getElementById('lanyard-line-stitch');
+
+    if (!stage || !unit || !card || !lineMain) return;
+
+    const clamp = (val, min, max) => Math.max(min, Math.min(max, val));
+    // Smooth rubber-band resistance near drag limits
+    const softLimit = (val, max) => {
+      if (max <= 0) return 0;
+      const abs = Math.abs(val);
+      if (abs <= max * 0.65) return val;
+      const excess = abs - max * 0.65;
+      const range = max * 0.35;
+      const damped = max * 0.65 + (range * excess) / (range + excess * 0.9);
+      return Math.sign(val) * Math.min(max * 1.12, damped);
+    };
+
+    const metrics = {
+      anchorX: 160,
+      anchorY: -90,
+      restX: 160,
+      restY: 110,
+      unitHalfW: 120,
+      maxSide: 190,
+      maxDown: 190,
+      maxUp: 70
+    };
 
     const state = {
+      x: 160,
+      y: 110,
+      vx: 0,
+      vy: 0,
       angle: 0,
-      velAngle: 0,
+      vAngle: 0,
       rotY: 0,
-      velRotY: 0,
-      pullY: 0,
-      velPullY: 0,
+      vRotY: 0,
       dragging: false,
       pointerId: null,
-      startX: 0,
-      startY: 0,
-      lastX: 0,
+      grabOffsetX: 0,
+      grabOffsetY: 0,
+      lastClientX: 0,
+      lastClientY: 0,
       lastTime: 0,
-      targetAngle: 0,
-      targetPullY: 0,
-      targetRotY: 0,
-      idlePhase: 0
+      smoothVx: 0,
+      smoothVy: 0,
+      rafId: 0
     };
 
-    const applyTransform = () => {
-      rig.style.transform = `translate3d(0, ${state.pullY.toFixed(2)}px, 0) rotate(${state.angle.toFixed(2)}deg)`;
-      card.style.transform = `rotateY(${state.rotY.toFixed(2)}deg) rotateX(${(-state.pullY * 0.14).toFixed(2)}deg)`;
-      const sheenX = 50 + state.angle * 1.4 + state.rotY * 1.5;
-      const sheenY = 24 + state.pullY * 0.8;
-      card.style.setProperty('--sheen-x', `${Math.max(5, Math.min(95, sheenX)).toFixed(1)}%`);
-      card.style.setProperty('--sheen-y', `${Math.max(5, Math.min(95, sheenY)).toFixed(1)}%`);
+    const measureStage = (resetToRest = false) => {
+      const stageRect = stage.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const mobile = vw <= 760;
+
+      metrics.unitHalfW = (unit.offsetWidth || card.offsetWidth || 228) / 2;
+      metrics.anchorX = stageRect.width / 2;
+      // Anchor sits right at top of hero viewport (or top of stage on mobile)
+      metrics.anchorY = mobile ? -24 : Math.max(-180, -stageRect.top - 12);
+
+      metrics.restX = metrics.anchorX;
+      // Leave generous vertical room below the card for deep downward drag
+      metrics.restY = mobile ? 76 : clamp(vh * 0.13, 66, 128);
+
+      // Target drag distances: ~22-25% vh down, ~14-18% vw sideways
+      metrics.maxDown = mobile ? clamp(vh * 0.18, 95, 160) : clamp(vh * 0.25, 155, 250);
+      metrics.maxUp = Math.min(metrics.restY + 24, 90);
+      metrics.maxSide = mobile ? clamp(vw * 0.24, 80, 130) : clamp(vw * 0.16, 140, 245);
+
+      if (resetToRest) {
+        state.x = metrics.restX;
+        state.y = metrics.restY;
+        state.vx = 0;
+        state.vy = 0;
+        state.angle = 0;
+        state.vAngle = 0;
+        state.rotY = 0;
+        state.vRotY = 0;
+      }
+      render();
     };
 
-    const impulse = (angVel, rotYVel = 0) => {
-      if (reducedMotion) return;
-      state.velAngle += angVel;
-      state.velRotY += rotYVel;
+    const setLine = (el, x1, y1, x2, y2) => {
+      if (!el) return;
+      el.setAttribute('x1', x1.toFixed(1));
+      el.setAttribute('y1', y1.toFixed(1));
+      el.setAttribute('x2', x2.toFixed(1));
+      el.setAttribute('y2', y2.toFixed(1));
     };
 
-    // Initial weighted drop/swing when hero appears
-    onHeroReadyCallback = () => {
-      if (reducedMotion) return;
-      state.angle = -16;
-      state.pullY = -18;
-      state.velAngle = 2.6;
-      state.velPullY = 3.2;
-      state.velRotY = -3.4;
+    const render = () => {
+      // Strap connects fixed top anchor -> top clasp ring of the card unit
+      const claspX = state.x;
+      const claspY = state.y + 8;
+
+      setLine(lineShadow, metrics.anchorX + 3, metrics.anchorY, claspX + 3, claspY);
+      setLine(lineMain, metrics.anchorX, metrics.anchorY, claspX, claspY);
+      setLine(lineStitch, metrics.anchorX, metrics.anchorY, claspX, claspY);
+
+      const leftPos = state.x - metrics.unitHalfW;
+      unit.style.transform = `translate3d(${leftPos.toFixed(2)}px, ${state.y.toFixed(2)}px, 0) rotate(${state.angle.toFixed(2)}deg)`;
+
+      const tiltX = clamp(-(state.y - metrics.restY) * 0.045, -10, 10);
+      card.style.transform = `rotateY(${state.rotY.toFixed(2)}deg) rotateX(${tiltX.toFixed(2)}deg)`;
+
+      // Brief specular sheen reacts to angle/tilt change
+      const motionEnergy = Math.min(
+        1,
+        (Math.abs(state.angle) + Math.abs(state.rotY) + Math.abs(state.vx) * 2) / 28
+      );
+      const sheenX = clamp(50 + state.angle * 1.5 + state.rotY * 1.6, 6, 94);
+      const sheenY = clamp(24 + (state.y - metrics.restY) * 0.18, 8, 90);
+      card.style.setProperty('--sheen-x', `${sheenX.toFixed(1)}%`);
+      card.style.setProperty('--sheen-y', `${sheenY.toFixed(1)}%`);
+      card.style.setProperty('--sheen-opacity', (0.2 + motionEnergy * 0.48).toFixed(2));
     };
 
-    if (!reducedMotion) {
-      const step = () => {
-        if (!document.hidden) {
-          if (state.dragging) {
-            state.angle += (state.targetAngle - state.angle) * 0.28;
-            state.pullY += (state.targetPullY - state.pullY) * 0.28;
-            state.rotY += (state.targetRotY - state.rotY) * 0.24;
-          } else {
-            // Natural gentle ambient breeze when nearly at rest
-            state.idlePhase += 0.018;
-            const breeze = Math.sin(state.idlePhase) * 0.032;
+    const startPhysicsLoop = () => {
+      if (state.rafId || document.hidden) return;
+      state.rafId = requestAnimationFrame(stepPhysics);
+    };
 
-            // Weighted pendulum spring physics
-            const stiffness = 0.048;
-            const damping = 0.945;
-            state.velAngle += (-state.angle * stiffness) + breeze;
-            state.velAngle *= damping;
-            state.angle += state.velAngle;
+    const stepPhysics = () => {
+      state.rafId = 0;
 
-            // Vertical bounce
-            state.velPullY += -state.pullY * 0.11;
-            state.velPullY *= 0.84;
-            state.pullY += state.velPullY;
+      if (state.dragging) {
+        // Compute natural strap angle from fixed top anchor to current clasp
+        const dxAnchor = state.x - metrics.anchorX;
+        const dyAnchor = Math.max(30, state.y - metrics.anchorY);
+        const strapAngle = -(Math.atan2(dxAnchor, dyAnchor) * 180) / Math.PI;
+        const targetAngle = clamp(strapAngle * 0.92 - state.smoothVx * 0.35, -42, 42);
+        const targetRotY = clamp(state.smoothVx * 0.7 + dxAnchor * 0.05, -24, 24);
 
-            // 3D yaw twist coupling
-            state.velRotY += -state.rotY * 0.065;
-            state.velRotY *= 0.91;
-            state.rotY += state.velRotY;
-          }
-          applyTransform();
+        state.angle += (targetAngle - state.angle) * 0.25;
+        state.rotY += (targetRotY - state.rotY) * 0.22;
+        render();
+        state.rafId = requestAnimationFrame(stepPhysics);
+        return;
+      }
+
+      if (reducedMotion) {
+        // Calm direct return without bouncing
+        state.x += (metrics.restX - state.x) * 0.22;
+        state.y += (metrics.restY - state.y) * 0.22;
+        state.angle *= 0.8;
+        state.rotY *= 0.8;
+        render();
+        const settled =
+          Math.abs(state.x - metrics.restX) < 0.25 &&
+          Math.abs(state.y - metrics.restY) < 0.25 &&
+          Math.abs(state.angle) < 0.1;
+        if (settled) {
+          state.x = metrics.restX;
+          state.y = metrics.restY;
+          state.angle = 0;
+          state.rotY = 0;
+          render();
+          return;
         }
-        requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
-    }
+        state.rafId = requestAnimationFrame(stepPhysics);
+        return;
+      }
+
+      // Weighted damped spring-pendulum solver
+      const dx = state.x - metrics.restX;
+      const dy = state.y - metrics.restY;
+
+      // Horizontal pendulum restoring force (softer -> realistic wide swing)
+      // Vertical lanyard elasticity (firmer -> crisp rebound when pulled down)
+      const kX = 0.052;
+      const kY = 0.095;
+      const dampX = 0.935;
+      const dampY = 0.885;
+
+      state.vx = (state.vx - dx * kX) * dampX;
+      state.vy = (state.vy - dy * kY) * dampY;
+      state.x += state.vx;
+      state.y += state.vy;
+
+      // Couple card rotation to strap angle + horizontal inertia
+      const dxAnchor = state.x - metrics.anchorX;
+      const dyAnchor = Math.max(30, state.y - metrics.anchorY);
+      const strapAngle = -(Math.atan2(dxAnchor, dyAnchor) * 180) / Math.PI;
+      const targetAngle = clamp(strapAngle * 1.05 - state.vx * 0.65, -45, 45);
+      state.vAngle = (state.vAngle + (targetAngle - state.angle) * 0.14) * 0.86;
+      state.angle += state.vAngle;
+
+      // Coupled 3D yaw twist
+      const targetRotY = clamp(state.vx * 0.85, -24, 24);
+      state.vRotY = (state.vRotY + (targetRotY - state.rotY) * 0.12) * 0.88;
+      state.rotY += state.vRotY;
+
+      render();
+
+      // Settle cleanly to rest with zero perpetual micro-jitter
+      const isSettled =
+        Math.abs(dx) < 0.25 &&
+        Math.abs(dy) < 0.25 &&
+        Math.abs(state.vx) < 0.08 &&
+        Math.abs(state.vy) < 0.08 &&
+        Math.abs(state.angle) < 0.12 &&
+        Math.abs(state.vAngle) < 0.08 &&
+        Math.abs(state.rotY) < 0.12;
+
+      if (isSettled) {
+        state.x = metrics.restX;
+        state.y = metrics.restY;
+        state.vx = 0;
+        state.vy = 0;
+        state.angle = 0;
+        state.vAngle = 0;
+        state.rotY = 0;
+        state.vRotY = 0;
+        render();
+        return;
+      }
+
+      state.rafId = requestAnimationFrame(stepPhysics);
+    };
+
+    // Entrance weighted swing right when Hero becomes visible
+    onHeroReady(() => {
+      measureStage(true);
+      if (!reducedMotion) {
+        state.x = metrics.restX - 38;
+        state.y = metrics.restY - 26;
+        state.vx = 4.4;
+        state.vy = 3.2;
+        state.vRotY = -5.2;
+        startPhysicsLoop();
+      }
+    });
 
     card.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 && event.pointerType === 'mouse') return;
+      const stageRect = stage.getBoundingClientRect();
+      const pointerX = event.clientX - stageRect.left;
+      const pointerY = event.clientY - stageRect.top;
+
       state.dragging = true;
       state.pointerId = event.pointerId;
-      state.startX = event.clientX;
-      state.startY = event.clientY;
-      state.lastX = event.clientX;
+      // Preserve exact grab point so card never jumps to center
+      state.grabOffsetX = pointerX - state.x;
+      state.grabOffsetY = pointerY - state.y;
+      state.lastClientX = event.clientX;
+      state.lastClientY = event.clientY;
       state.lastTime = performance.now();
+      state.smoothVx = 0;
+      state.smoothVy = 0;
+      state.vx = 0;
+      state.vy = 0;
+
       card.classList.add('is-dragging');
       if (card.setPointerCapture) {
         try {
           card.setPointerCapture(event.pointerId);
         } catch (_) {}
       }
+      startPhysicsLoop();
     });
 
     card.addEventListener('pointermove', (event) => {
       if (!state.dragging || event.pointerId !== state.pointerId) return;
-      const dx = event.clientX - state.startX;
-      const dy = event.clientY - state.startY;
+      const stageRect = stage.getBoundingClientRect();
+      const pointerX = event.clientX - stageRect.left;
+      const pointerY = event.clientY - stageRect.top;
+
+      const rawDx = pointerX - state.grabOffsetX - metrics.restX;
+      const rawDy = pointerY - state.grabOffsetY - metrics.restY;
+
+      const limitedDx = softLimit(rawDx, metrics.maxSide);
+      const limitedDy =
+        rawDy >= 0
+          ? softLimit(rawDy, metrics.maxDown)
+          : -softLimit(Math.abs(rawDy), metrics.maxUp);
+
       const now = performance.now();
       const dt = Math.max(8, now - state.lastTime);
-      const vx = (event.clientX - state.lastX) / dt;
+      const instVx = ((event.clientX - state.lastClientX) / dt) * 16;
+      const instVy = ((event.clientY - state.lastClientY) / dt) * 16;
 
-      // Dragging left swings card clockwise (pivot at top), dragging right counter-clockwise
-      state.targetAngle = Math.max(-34, Math.min(34, -dx * 0.16));
-      state.targetPullY = Math.max(-14, Math.min(28, dy * 0.16));
-      state.targetRotY = Math.max(-22, Math.min(22, dx * 0.11));
-      state.velAngle = -vx * 4.5;
-      state.velRotY = vx * 3.8;
-
-      state.lastX = event.clientX;
+      state.smoothVx = state.smoothVx * 0.55 + clamp(instVx, -34, 34) * 0.45;
+      state.smoothVy = state.smoothVy * 0.55 + clamp(instVy, -34, 34) * 0.45;
+      state.lastClientX = event.clientX;
+      state.lastClientY = event.clientY;
       state.lastTime = now;
+
+      state.x = metrics.restX + limitedDx;
+      state.y = metrics.restY + limitedDy;
+      startPhysicsLoop();
     });
 
-    const releaseCard = (event) => {
-      if (!state.dragging || (state.pointerId !== null && event.pointerId !== state.pointerId)) return;
+    const releasePointer = (event) => {
+      if (!state.dragging || (state.pointerId !== null && event.pointerId !== state.pointerId)) {
+        return;
+      }
       state.dragging = false;
       card.classList.remove('is-dragging');
       if (card.releasePointerCapture && state.pointerId !== null) {
@@ -422,32 +773,67 @@
         } catch (_) {}
       }
       state.pointerId = null;
-      // Add subtle tactile kick if tapped lightly
-      if (Math.abs(state.angle) < 2 && Math.abs(state.velAngle) < 0.5) {
-        impulse(3.2, -4.5);
+
+      // If pointer paused briefly before release, bleed off release throw velocity
+      const timeSinceMove = performance.now() - state.lastTime;
+      const throwScale = timeSinceMove > 90 ? 0.18 : 0.72;
+      state.vx = clamp(state.smoothVx * throwScale, -22, 22);
+      state.vy = clamp(state.smoothVy * throwScale, -18, 18);
+
+      // Gentle tactile tap swing if clicked without dragging
+      if (
+        !reducedMotion &&
+        Math.abs(state.x - metrics.restX) < 3 &&
+        Math.abs(state.y - metrics.restY) < 3 &&
+        Math.hypot(state.vx, state.vy) < 1
+      ) {
+        state.vx = 5.5;
+        state.vRotY = -6;
       }
+
+      startPhysicsLoop();
     };
 
-    card.addEventListener('pointerup', releaseCard);
-    card.addEventListener('pointercancel', releaseCard);
+    card.addEventListener('pointerup', releasePointer);
+    card.addEventListener('pointercancel', releasePointer);
 
-    // Keyboard swing interaction
+    // Keyboard swing support
     card.addEventListener('keydown', (event) => {
       if (event.key === 'ArrowLeft') {
         event.preventDefault();
-        impulse(4.2, -5.5);
+        state.vx = -10;
+        startPhysicsLoop();
       } else if (event.key === 'ArrowRight') {
         event.preventDefault();
-        impulse(-4.2, 5.5);
+        state.vx = 10;
+        startPhysicsLoop();
+      } else if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        state.vy = 11;
+        startPhysicsLoop();
       } else if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
-        impulse(state.angle >= 0 ? -4.8 : 4.8, 5);
+        state.vx = state.x >= metrics.restX ? -11 : 11;
+        state.vy = 5;
+        startPhysicsLoop();
       }
     });
+
+    let resizeTimer = 0;
+    window.addEventListener(
+      'resize',
+      () => {
+        window.clearTimeout(resizeTimer);
+        resizeTimer = window.setTimeout(() => measureStage(!state.dragging), 80);
+      },
+      { passive: true }
+    );
+
+    measureStage(true);
   };
 
   /* =========================================================
-     4. TYPING ROLE EFFECT (HERO)
+     5. TYPING ROLE EFFECT (HERO)
      ========================================================= */
   const initTypingRole = () => {
     const el = document.getElementById('typing-role');
@@ -499,34 +885,112 @@
   };
 
   /* =========================================================
-     5. NAVBAR ACTIVE PILL & SECTION REVEAL
+     6. SLIDING NAVBAR INDICATOR, ANTI-JITTER SCROLL SPY & REVEAL
      ========================================================= */
   const initNavigationAndReveal = () => {
+    const capsule = document.getElementById('nav-capsule');
+    const indicator = document.getElementById('nav-indicator');
     const navLinks = [...document.querySelectorAll('.nav-link')];
     const sections = [...document.querySelectorAll('main > section[id]')];
 
-    const setActiveNav = (id) => {
+    let currentSection = 'beranda';
+    let clickLockUntil = 0;
+
+    const moveIndicator = (targetLink, animate = true) => {
+      if (!indicator || !targetLink) return;
+      if (!animate) {
+        indicator.classList.remove('is-animated');
+      } else {
+        indicator.classList.add('is-animated');
+      }
+      indicator.style.width = `${targetLink.offsetWidth}px`;
+      indicator.style.transform = `translate3d(${targetLink.offsetLeft}px, 0, 0)`;
+      indicator.classList.add('is-ready');
+    };
+
+    const setActiveNav = (id, { animate = true } = {}) => {
+      currentSection = id;
+      let activeLink = null;
       navLinks.forEach((link) => {
         const isActive = link.dataset.section === id;
         link.classList.toggle('active', isActive);
         if (isActive) {
           link.setAttribute('aria-current', 'location');
+          activeLink = link;
         } else {
           link.removeAttribute('aria-current');
         }
       });
+      if (activeLink) moveIndicator(activeLink, animate);
     };
 
-    const spy = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-        if (visible) setActiveNav(visible.target.id);
+    // Click glides indicator directly to target section without intermediate flicker
+    navLinks.forEach((link) => {
+      link.addEventListener('click', () => {
+        const targetId = link.dataset.section;
+        if (!targetId) return;
+        clickLockUntil = performance.now() + 850;
+        setActiveNav(targetId, { animate: true });
+      });
+    });
+
+    // Scroll spy with boundary hysteresis to prevent back-and-forth jitter
+    let scrollTicking = false;
+    const evaluateScrollSection = () => {
+      scrollTicking = false;
+      if (performance.now() < clickLockUntil) return;
+
+      const scrollY = window.scrollY;
+      const vh = window.innerHeight;
+      const docH = document.documentElement.scrollHeight;
+
+      // Near bottom of page -> Kontak
+      if (scrollY + vh >= docH - 64) {
+        if (currentSection !== 'kontak') setActiveNav('kontak');
+        return;
+      }
+
+      // Trigger line sits ~34% down the viewport
+      const probeY = scrollY + vh * 0.34;
+      let bestId = sections[0]?.id || 'beranda';
+
+      for (const sec of sections) {
+        const top = sec.offsetTop;
+        // Apply 40px hysteresis margin for the currently active section
+        const margin = sec.id === currentSection ? -40 : 40;
+        if (probeY >= top + margin) {
+          bestId = sec.id;
+        }
+      }
+
+      if (bestId !== currentSection) {
+        setActiveNav(bestId, { animate: true });
+      }
+    };
+
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (!scrollTicking) {
+          scrollTicking = true;
+          requestAnimationFrame(evaluateScrollSection);
+        }
       },
-      { rootMargin: '-25% 0px -55% 0px', threshold: [0.1, 0.25, 0.5] }
+      { passive: true }
     );
-    sections.forEach((sec) => spy.observe(sec));
+
+    const syncIndicatorNoAnim = () => {
+      const active = navLinks.find((l) => l.dataset.section === currentSection) || navLinks[0];
+      moveIndicator(active, false);
+    };
+
+    window.addEventListener('resize', syncIndicatorNoAnim, { passive: true });
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(syncIndicatorNoAnim);
+    }
+    if (capsule) {
+      requestAnimationFrame(() => setActiveNav('beranda', { animate: false }));
+    }
 
     // Scroll reveal + brief section title transition
     document.querySelectorAll('[data-delay]').forEach((el) => {
@@ -554,14 +1018,15 @@
       reveals.forEach((el) => revealObs.observe(el));
     }
 
-    // Back to top button
     document.getElementById('back-to-top')?.addEventListener('click', () => {
+      clickLockUntil = performance.now() + 800;
+      setActiveNav('beranda', { animate: true });
       window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
     });
   };
 
   /* =========================================================
-     6. ACCESSIBLE PORTFOLIO TABS (PROYEK / TEKNOLOGI)
+     7. ACCESSIBLE PORTFOLIO TABS (PROYEK / TEKNOLOGI)
      ========================================================= */
   let activeTabName = 'proyek';
   const tabs = [...document.querySelectorAll('[role="tab"]')];
@@ -592,7 +1057,6 @@
       }
     });
 
-    // Preserve vertical scroll context on tab switch
     if (Math.abs(window.scrollY - keepScrollY) > 2) {
       window.scrollTo({ top: keepScrollY, behavior: 'auto' });
     }
@@ -614,7 +1078,6 @@
       });
     });
 
-    // Support browser find-in-page revealing hidden="until-found" panels
     panels.forEach((panel) => {
       panel.addEventListener('beforematch', () => {
         const name = panel.id.replace('panel-', '');
@@ -624,7 +1087,7 @@
   };
 
   /* =========================================================
-     7. FULL-PAGE PROJECT DETAIL VIEW (00:38 - 00:43)
+     8. FULL-PAGE PROJECT DETAIL VIEW (00:38 - 00:43)
      ========================================================= */
   const detailView = document.getElementById('project-detail-view');
   const detailBackBtn = document.getElementById('detail-back-btn');
@@ -741,7 +1204,6 @@
       }
     });
 
-    // Support direct deep link like #proyek/schoolsafe
     if (window.location.hash.startsWith('#proyek/')) {
       const key = window.location.hash.replace('#proyek/', '');
       if (projectData[key]) {
@@ -751,7 +1213,7 @@
   };
 
   /* =========================================================
-     8. CONTACT FORM (REAL WHATSAPP & EMAIL ACTIONS)
+     9. CONTACT FORM (REAL WHATSAPP & EMAIL ACTIONS)
      ========================================================= */
   const initContactForm = () => {
     const form = document.getElementById('contact-form');
@@ -814,12 +1276,13 @@
   const yearEl = document.getElementById('year');
   if (yearEl) yearEl.textContent = String(new Date().getFullYear());
 
+  initParticlesAndMeteors();
   initLanyardCard();
-  initPreloader();
-  initParticles();
+  initCursorLighting();
   initTypingRole();
   initNavigationAndReveal();
   initTabs();
   initProjectDetail();
   initContactForm();
+  initPreloader();
 })();

@@ -35,15 +35,18 @@
     </div>
   </div>
 
-  <!-- Background ambient + subtle starfield -->
-  <canvas class="bg-particles" id="bg-particles" aria-hidden="true"></canvas>
-  <div class="bg-glow bg-glow-hero" aria-hidden="true"></div>
-  <div class="bg-glow bg-glow-mid" aria-hidden="true"></div>
+  <!-- Background lighting + meteors/starfield stage -->
+  <div class="bg-stage" aria-hidden="true">
+    <div class="bg-glow bg-glow-left"></div>
+    <div class="bg-glow bg-glow-right"></div>
+    <canvas class="bg-particles" id="bg-particles"></canvas>
+  </div>
 
   <!-- Floating Capsule Navbar -->
   <header class="site-header" id="site-header">
-    <nav class="nav-capsule" aria-label="Navigasi utama">
-      <a class="nav-link active" href="#beranda" data-section="beranda">Beranda</a>
+    <nav class="nav-capsule" id="nav-capsule" aria-label="Navigasi utama">
+      <span class="nav-indicator" id="nav-indicator" aria-hidden="true"></span>
+      <a class="nav-link active" href="#beranda" data-section="beranda" aria-current="location">Beranda</a>
       <a class="nav-link" href="#tentang" data-section="tentang">Tentang</a>
       <a class="nav-link" href="#portofolio" data-section="portofolio">Portofolio</a>
       <a class="nav-link" href="#kontak" data-section="kontak">Kontak</a>
@@ -53,6 +56,7 @@
   <main id="main">
     <!-- 00:04 - 00:12 | HERO -->
     <section class="section hero" id="beranda" aria-labelledby="hero-heading">
+      <div class="hero-cursor-light" id="hero-cursor-light" aria-hidden="true"></div>
       <div class="container hero-layout">
         <div class="hero-copy">
           <h1 id="hero-heading" class="hero-title">
@@ -100,17 +104,27 @@
 
         <!-- Interactive Lanyard ID Card -->
         <div class="hero-lanyard-stage" id="lanyard-stage" aria-label="Kartu identitas interaktif Dwi Raffikul Rahman">
-          <div class="lanyard-rig" id="lanyard-rig">
-            <div class="lanyard-strap" aria-hidden="true">
-              <span class="strap-text">DWI RAFFIKUL • PORTFOLIO</span>
-            </div>
+          <svg class="lanyard-svg" id="lanyard-svg" aria-hidden="true">
+            <defs>
+              <linearGradient id="strap-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#090e1a" />
+                <stop offset="50%" stop-color="#1b2640" />
+                <stop offset="100%" stop-color="#090e1a" />
+              </linearGradient>
+            </defs>
+            <line class="lanyard-line-shadow" id="lanyard-line-shadow" x1="0" y1="0" x2="0" y2="120" />
+            <line class="lanyard-line-main" id="lanyard-line-main" x1="0" y1="0" x2="0" y2="120" />
+            <line class="lanyard-line-stitch" id="lanyard-line-stitch" x1="0" y1="0" x2="0" y2="120" />
+          </svg>
+
+          <div class="lanyard-card-unit" id="lanyard-card-unit">
             <div class="lanyard-hardware" aria-hidden="true">
               <span class="hardware-ring"></span>
               <span class="hardware-clasp"></span>
               <span class="hardware-clip"></span>
             </div>
 
-            <div class="id-card" id="id-card" tabindex="0" role="group" aria-label="Kartu identitas Dwi Raffikul Rahman. Tarik atau geser untuk mengayunkan kartu.">
+            <div class="id-card" id="id-card" tabindex="0" role="group" aria-label="Kartu identitas Dwi Raffikul Rahman. Tarik ke bawah atau ke samping untuk mengayunkan kartu.">
               <div class="id-card-sheen" aria-hidden="true"></div>
               <div class="id-card-slot" aria-hidden="true"></div>
 
