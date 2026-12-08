@@ -1,594 +1,609 @@
 <!doctype html>
-<html lang="id" data-theme="light">
+<html lang="id">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content="Portofolio Dwi Raffikul Rahman, mahasiswa Teknik Informatika dan Junior Web Developer yang berfokus pada PHP, Laravel, MySQL, REST API, dan pengembangan aplikasi web." />
-  <meta name="theme-color" content="#f4f8ff" />
-  <meta property="og:title" content="Dwi Raffikul Rahman - Junior Web Developer" />
-  <meta property="og:description" content="Portofolio proyek web: SchoolSafe, StudyFlow, WorkoutApp, dan EduGate." />
+  <meta name="description" content="Portofolio Dwi Raffikul Rahman — Mahasiswa Teknik Informatika dan Junior Web Developer yang berfokus pada PHP, Laravel, MySQL, REST API, serta pengembangan aplikasi web." />
+  <meta name="theme-color" content="#040814" />
+  <meta property="og:title" content="Dwi Raffikul Rahman — Junior Web Developer" />
+  <meta property="og:description" content="Portofolio proyek web Dwi Raffikul Rahman: SchoolSafe, StudyFlow, WorkoutApp, dan EduGate." />
   <meta property="og:type" content="website" />
-  <meta property="og:image" content="assets/og-cover.svg" />
-  <title>Dwi Raffikul Rahman - Junior Web Developer</title>
+  <meta property="og:url" content="https://portofoliokul.vercel.app/" />
+  <meta property="og:image" content="https://portofoliokul.vercel.app/assets/og-cover.svg" />
+  <title>Dwi Raffikul Rahman — Junior Web Developer</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="styles.css?v=20260805151811" />
-  <script>document.documentElement.classList.add('js')</script>
+  <link rel="manifest" href="site.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script>document.documentElement.classList.add('js');</script>
 </head>
 <body id="top">
   <a class="skip-link" href="#main">Lewati ke konten utama</a>
-  <div class="scroll-progress" aria-hidden="true"><span></span></div>
-  <div class="ambient ambient-one" aria-hidden="true"></div>
-  <div class="ambient ambient-two" aria-hidden="true"></div>
-  <div class="cursor-glow" aria-hidden="true"></div>
 
-  <header class="site-header" id="top">
-    <div class="container nav-shell">
-      <a class="brand" href="#top" aria-label="Beranda Dwi Raffikul Rahman">
-        <span class="brand-mark">DR</span>
-        <span class="brand-copy"><strong>Dwi Raffikul Rahman</strong><small>Junior Web Developer</small></span>
-      </a>
-
-      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="Buka menu navigasi">
-        <span></span><span></span><span></span>
-      </button>
-
-      <nav class="primary-nav" id="primary-nav" aria-label="Navigasi utama">
-        <a href="#tentang">Tentang</a>
-        <a href="#keahlian">Keahlian</a>
-        <a href="#proyek">Proyek</a>
-        <a href="#proses">Proses</a>
-        <a href="#kontak">Kontak</a>
-      </nav>
-
-      <button class="theme-toggle" type="button" aria-label="Ganti tema" title="Ganti tema">
-        <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4V2m0 20v-2M4 12H2m20 0h-2M5.64 5.64 4.22 4.22m15.56 15.56-1.42-1.42m0-12.72 1.42-1.42M4.22 19.78l1.42-1.42M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z"/></svg>
-        <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg>
-      </button>
+  <!-- Preloader (00:00 - 00:04) -->
+  <div class="preloader" id="preloader" aria-live="polite" aria-label="Memuat portofolio">
+    <div class="preloader-inner">
+      <div class="preloader-count">
+        <span id="preloader-value">0</span><span class="preloader-percent">%</span>
+      </div>
+      <div class="preloader-bar" aria-hidden="true">
+        <span id="preloader-fill"></span>
+      </div>
+      <p class="preloader-label">Memuat aset...</p>
     </div>
+  </div>
+
+  <!-- Background ambient + subtle starfield -->
+  <canvas class="bg-particles" id="bg-particles" aria-hidden="true"></canvas>
+  <div class="bg-glow bg-glow-hero" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-mid" aria-hidden="true"></div>
+
+  <!-- Floating Capsule Navbar -->
+  <header class="site-header" id="site-header">
+    <nav class="nav-capsule" aria-label="Navigasi utama">
+      <a class="nav-link active" href="#beranda" data-section="beranda">Beranda</a>
+      <a class="nav-link" href="#tentang" data-section="tentang">Tentang</a>
+      <a class="nav-link" href="#portofolio" data-section="portofolio">Portofolio</a>
+      <a class="nav-link" href="#kontak" data-section="kontak">Kontak</a>
+    </nav>
   </header>
 
   <main id="main">
-    <section class="hero section" aria-labelledby="hero-title">
-      <div class="container hero-grid">
-        <div class="hero-copy reveal">
-          <div class="status-pill"><span></span> Terbuka untuk magang & kolaborasi</div>
-          <p class="eyebrow">PORTFOLIO • 2026</p>
-          <h1 id="hero-title">Membangun aplikasi web yang <span>rapi, aman, dan berguna.</span></h1>
-          <p class="hero-lead">
-            Saya <strong>Dwi Raffikul Rahman</strong>, mahasiswa Teknik
-            Informatika dan Junior Web Developer yang berfokus pada PHP,
-            Laravel, MySQL, REST API, dan pengembangan alur aplikasi web.
-            Saat ini saya sedang mempelajari React dan TypeScript.
+    <!-- 00:04 - 00:12 | HERO -->
+    <section class="section hero" id="beranda" aria-labelledby="hero-heading">
+      <div class="container hero-layout">
+        <div class="hero-copy">
+          <h1 id="hero-heading" class="hero-title">
+            <span class="title-accent">Selamat datang di</span>
+            <span class="title-main">Portofolio Saya</span>
+          </h1>
+
+          <p class="hero-role" aria-live="polite">
+            <span id="typing-role">Junior Web Developer</span><span class="typing-cursor" aria-hidden="true"></span>
           </p>
+
+          <p class="hero-desc">
+            Saya <strong>Dwi Raffikul Rahman</strong>, mahasiswa Teknik Informatika yang fokus membangun aplikasi web menggunakan PHP, Laravel, MySQL, dan REST API. Saya terbiasa merancang alur sistem, hak akses multi-role, dan integrasi antarmuka modern sambil mendalami React dan TypeScript.
+          </p>
+
           <div class="hero-actions">
-            <a class="button button-primary" href="#proyek">Lihat Proyek</a>
-            <a class="button button-secondary" href="assets/CV_Dwi_Raffikul_Rahman.pdf?v=20260805152751" target="_blank" rel="noreferrer">Buka CV <span aria-hidden="true"></span></a>
+            <a class="btn btn-primary" href="#portofolio">
+              <span>Lihat Proyek</span>
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
+            <a class="btn btn-secondary" href="#kontak">
+              <span>Hubungi Saya</span>
+              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
           </div>
-          <div class="hero-meta" aria-label="Teknologi utama">
-            <span>PHP</span>
-            <span>Laravel</span>
-            <span>MySQL</span>
-            <span>REST API</span>
+
+          <div class="hero-socials">
+            <span class="social-label">TEMUKAN SAYA</span>
+            <div class="social-icons">
+              <a class="icon-btn" href="https://github.com/imKul7" target="_blank" rel="noopener noreferrer" aria-label="GitHub Dwi Raffikul Rahman">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.04c-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.08 1.85 1.24 1.85 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.66.24 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.62-5.49 5.92.43.37.82 1.1.82 2.22v3.29c0 .32.22.7.83.58A12 12 0 0 0 12 .5Z"/></svg>
+              </a>
+              <a class="icon-btn" href="https://wa.me/6281283332378" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp Dwi Raffikul Rahman">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M20.52 3.48A11.82 11.82 0 0 0 12.06 0C5.49 0 .14 5.35.14 11.92c0 2.1.55 4.15 1.6 5.96L0 24l6.29-1.65a11.88 11.88 0 0 0 5.77 1.47h.01c6.57 0 11.92-5.35 11.92-11.92 0-3.18-1.24-6.18-3.47-8.42Zm-8.46 18.33h-.01a9.89 9.89 0 0 1-5.04-1.38l-.36-.21-3.73.98 1-3.64-.24-.37a9.86 9.86 0 0 1-1.52-5.27c0-5.46 4.44-9.9 9.91-9.9 2.65 0 5.13 1.03 7 2.9a9.84 9.84 0 0 1 2.9 7c0 5.46-4.45 9.89-9.91 9.89Zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.08-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.48-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.08-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35Z"/></svg>
+              </a>
+              <a class="icon-btn" href="mailto:raffikuldwi@gmail.com" aria-label="Email Dwi Raffikul Rahman">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm0 2 8 5 8-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </a>
+              <a class="icon-btn icon-btn-text" href="assets/CV_Dwi_Raffikul_Rahman.pdf" target="_blank" rel="noopener noreferrer" aria-label="Buka CV Dwi Raffikul Rahman">
+                <span>CV</span>
+              </a>
+            </div>
           </div>
         </div>
 
-        <div class="hero-visual reveal" data-delay="120" aria-label="Ringkasan profil developer">
-          <div class="code-window floating-card">
-            <div class="window-bar"><span></span><span></span><span></span><b>profile.js</b></div>
-            <pre><code><span class="code-key">const</span> developer = {
-  name: <span class="code-string">"Dwi Raffikul Rahman"</span>,
-  role: <span class="code-string">"Junior Web Developer"</span>,
-  focus: [
-    <span class="code-string">"PHP &amp; Laravel"</span>,
-    <span class="code-string">"REST API"</span>,
-    <span class="code-string">"Database"</span>
-  ],
-  learning: [
-    <span class="code-string">"React"</span>,
-    <span class="code-string">"TypeScript"</span>
-  ],
-  status: <span class="code-boolean">true</span>
-};</code></pre>
-            <div class="build-line"><span class="pulse-dot"></span><span>build completed</span><strong>4 projects</strong></div>
+        <!-- Interactive Lanyard ID Card -->
+        <div class="hero-lanyard-stage" id="lanyard-stage" aria-label="Kartu identitas interaktif Dwi Raffikul Rahman">
+          <div class="lanyard-rig" id="lanyard-rig">
+            <div class="lanyard-strap" aria-hidden="true">
+              <span class="strap-text">DWI RAFFIKUL • PORTFOLIO</span>
+            </div>
+            <div class="lanyard-hardware" aria-hidden="true">
+              <span class="hardware-ring"></span>
+              <span class="hardware-clasp"></span>
+              <span class="hardware-clip"></span>
+            </div>
+
+            <div class="id-card" id="id-card" tabindex="0" role="group" aria-label="Kartu identitas Dwi Raffikul Rahman. Tarik atau geser untuk mengayunkan kartu.">
+              <div class="id-card-sheen" aria-hidden="true"></div>
+              <div class="id-card-slot" aria-hidden="true"></div>
+
+              <div class="id-card-top">
+                <div class="id-card-org">
+                  <span class="id-monogram">DR</span>
+                  <span>ESA UNGGUL • IF</span>
+                </div>
+                <span class="id-year">2026</span>
+              </div>
+
+              <div class="id-card-header-type" aria-hidden="true">
+                <span class="id-sub-role">JUNIOR WEB</span>
+                <strong class="id-big-role">DEVELOPER</strong>
+              </div>
+
+              <div class="id-card-body">
+                <div class="id-photo-frame">
+                  <img
+                    src="assets/foto-dwi.jpg"
+                    alt="Foto Dwi Raffikul Rahman"
+                    width="400"
+                    height="500"
+                    loading="eager"
+                    decoding="async"
+                    draggable="false"
+                  />
+                </div>
+                <span class="id-vertical-tag" aria-hidden="true">TEKNIK INFORMATIKA</span>
+              </div>
+
+              <div class="id-card-nameplate">
+                <strong>DWI RAFFIKUL RAHMAN</strong>
+                <span>PHP • Laravel • MySQL • REST API</span>
+              </div>
+
+              <div class="id-card-footer">
+                <span class="id-portfolio-mark">PORTFOLIO</span>
+                <span class="id-card-hint">Tarik &amp; lepas</span>
+              </div>
+            </div>
           </div>
-          <!-- PROFILE PHOTO START -->
-          <figure class="hero-profile-photo">
-            <span class="hero-profile-ring">
+        </div>
+      </div>
+    </section>
+
+    <!-- 00:12 - 00:24 | TENTANG SAYA -->
+    <section class="section about" id="tentang" aria-labelledby="about-heading">
+      <div class="container">
+        <h2 id="about-heading" class="section-title glitch-title reveal">Tentang Saya</h2>
+
+        <div class="about-trio">
+          <div class="about-left reveal">
+            <p class="about-greeting">Halo, saya</p>
+            <h3 class="about-name">Dwi<br />Raffikul<br />Rahman</h3>
+            <div class="about-left-actions">
+              <a class="btn btn-primary" href="#kontak">
+                <span>Hubungi Saya</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="about-portrait reveal" data-delay="90">
+            <div class="portrait-frame">
               <img
                 src="assets/foto-dwi.jpg"
-                alt="Foto Dwi Raffikul Rahman"
-                loading="eager"
+                alt="Potret Dwi Raffikul Rahman"
+                width="480"
+                height="600"
+                loading="lazy"
                 decoding="async"
               />
-            </span>
+            </div>
+          </div>
 
-            <span class="hero-profile-badge" aria-hidden="true">
-              &lt;/&gt;
-            </span>
-          </figure>
-          <!-- PROFILE PHOTO END -->
-
-          <div class="mini-card mini-card-top"><span class="mini-icon">{ }</span><div><small>Current focus</small><strong>Laravel Backend</strong></div></div>
-          <div class="mini-card mini-card-bottom"><span class="mini-icon"><svg
-  viewBox="0 0 24 24"
-  width="21"
-  height="21"
-  aria-hidden="true"
->
-  <path
-    d="M20 6 9 17l-5-5"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2.5"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-  />
-</svg></span><div><small>Approach</small><strong>Build • Test • Improve</strong></div></div>
-        </div>
-      </div>
-    </section>
-
-    <section
-  class="section section-soft"
-  id="tentang"
-  aria-labelledby="tentang-title"
->
-  <div class="container about-grid">
-    <div class="section-heading reveal">
-      <p class="eyebrow">01 - TENTANG</p>
-
-      <h2 id="tentang-title">
-        Belajar melalui proyek nyata.
-      </h2>
-    </div>
-
-    <div class="about-content reveal" data-delay="100">
-      <p>
-        Saya mempelajari pengembangan aplikasi web mulai dari memahami
-        kebutuhan pengguna, merancang database, membuat autentikasi dan
-        role, membangun fitur backend, hingga menghubungkan data dengan
-        antarmuka aplikasi.
-      </p>
-
-      <p>
-        Fokus utama saya berada pada PHP, Laravel, MySQL, REST API, dan
-        logika backend. React dan TypeScript telah saya gunakan dalam
-        beberapa proyek dan saat ini masih terus saya pelajari agar dapat
-        memahaminya dengan lebih mendalam.
-      </p>
-
-      <div class="metrics">
-        <div>
-          <strong>4</strong>
-          <span>Proyek utama</span>
+          <div class="about-right reveal" data-delay="160">
+            <p>
+              Saya adalah <strong>Junior Web Developer</strong> dan mahasiswa S1 Teknik Informatika yang berfokus pada pengembangan backend, perancangan database relasional, autentikasi, serta alur bisnis aplikasi web yang rapi dan terstruktur.
+            </p>
+            <p>
+              Fokus utama saya berada di PHP, Laravel, MySQL, dan REST API. Di beberapa proyek terbaru, saya juga menggunakan React, TypeScript, dan Inertia untuk membangun antarmuka yang responsif sekaligus terus memperdalam kualitas kode dan pengujiannya.
+            </p>
+            <div class="about-right-actions">
+              <a class="btn btn-secondary btn-sm" href="#portofolio">
+                <span>&lt;/&gt; Lihat Proyek</span>
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </a>
+              <a class="btn btn-ghost btn-sm" href="assets/CV_Dwi_Raffikul_Rahman.pdf" target="_blank" rel="noopener noreferrer">
+                <span>Buka CV (PDF)</span>
+              </a>
+            </div>
+          </div>
         </div>
 
-        <div>
-          <strong>3</strong>
-          <span>Proyek Laravel</span>
-        </div>
-
-        <div>
-          <strong>1</strong>
-          <span>Fokus backend</span>
-        </div>
-
-        <div>
-          <strong>100%</strong>
-          <span>Terus belajar</span>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-    <section
-  class="section"
-  id="keahlian"
-  aria-labelledby="keahlian-title"
->
-  <div class="container">
-    <div class="section-heading split-heading reveal">
-      <div>
-        <p class="eyebrow">02 - KEAHLIAN</p>
-
-        <h2 id="keahlian-title">
-          Teknologi yang saya gunakan dan pelajari.
-        </h2>
-      </div>
-
-      <p>
-        Saya membedakan teknologi yang menjadi fokus utama dengan
-        teknologi yang masih sedang saya pelajari.
-      </p>
-    </div>
-
-    <div class="skills-grid">
-      <article class="skill-card reveal">
-        <div class="skill-icon">BE</div>
-
-        <h3>Backend utama</h3>
-
-        <p>
-          Menyusun logika bisnis, autentikasi, role, validasi, CRUD,
-          dan endpoint aplikasi.
-        </p>
-
-        <div class="tag-list">
-          <span>PHP</span>
-          <span>Laravel</span>
-          <span>Blade</span>
-          <span>MySQL</span>
-        </div>
-      </article>
-
-      <article class="skill-card reveal" data-delay="80">
-        <div class="skill-icon">FE</div>
-
-        <h3>Frontend dasar</h3>
-
-        <p>
-          Membuat halaman responsif dan interaksi antarmuka web
-          menggunakan teknologi dasar frontend.
-        </p>
-
-        <div class="tag-list">
-          <span>HTML</span>
-          <span>CSS</span>
-          <span>JavaScript</span>
-          <span>Blade</span>
-        </div>
-      </article>
-
-      <article class="skill-card reveal" data-delay="160">
-        <div class="skill-icon">DB</div>
-
-        <h3>Data dan API</h3>
-
-        <p>
-          Mengelola relasi database serta komunikasi data antara
-          frontend dan backend.
-        </p>
-
-        <div class="tag-list">
-          <span>MySQL</span>
-          <span>Eloquent</span>
-          <span>REST API</span>
-          <span>Postman</span>
-        </div>
-      </article>
-
-      <article
-        class="skill-card learning-card reveal"
-        data-delay="240"
-      >
-        <span class="learning-badge">
-          Sedang dipelajari
-        </span>
-
-        <div class="skill-icon">LR</div>
-
-        <h3>Teknologi lanjutan</h3>
-
-        <p>
-          Pernah digunakan dalam proyek dan sedang saya pelajari
-          lebih lanjut melalui praktik dan dokumentasi.
-        </p>
-
-        <div class="tag-list">
-          <span>React</span>
-          <span>TypeScript</span>
-          <span>Inertia</span>
-          <span>Node.js</span>
-        </div>
-      </article>
-    </div>
-  </div>
-</section>
-
-    <section class="section section-projects" id="proyek" aria-labelledby="proyek-title">
-      <div class="container">
-        <div class="section-heading split-heading reveal">
-          <div><p class="eyebrow">03 — PROYEK</p><h2 id="proyek-title">Pilihan karya terbaru.</h2></div>
-          <p>Setiap proyek menunjukkan proses belajar saya dalam membangun workflow, role, API, database, dan antarmuka pengguna.</p>
-        </div>
-
-        <div class="project-list">
-          <article
-              class="project-card project-featured project-link-card reveal"
-              data-project="schoolsafe"
-              data-live-url="https://imkul7.github.io/schoolsafe/"
-              role="link"
-              tabindex="0"
-              aria-label="Buka aplikasi SchoolSafe"
-            >
-              <div class="project-visual has-screenshot">
-                <img
-                  class="project-screenshot"
-                  src="assets/schoolsafe-landing.png"
-                  alt="Tampilan landing page aplikasi SchoolSafe"
-                  loading="lazy"
-                  decoding="async"
-                />
+        <!-- Pendidikan & Fokus Kerja -->
+        <div class="credentials-grid">
+          <div class="credentials-col reveal">
+            <h3 class="sub-heading">Pendidikan</h3>
+            <div class="credential-card">
+              <div class="credential-mark" aria-hidden="true">UEU</div>
+              <div class="credential-info">
+                <strong>Universitas Esa Unggul — Bekasi</strong>
+                <p>S1 Teknik Informatika, Fakultas Ilmu Komputer</p>
+                <span>2024 – Sekarang • Semester 4 • IPK 3,87 / 4,00</span>
               </div>
+            </div>
+          </div>
 
-              <div class="project-copy">
-                <div class="project-topline">
-                  <span class="project-index">01</span>
-                  <span class="project-status live">LIVE DEMO</span>
-                </div>
-
-                <h3>SchoolSafe</h3>
-
-                <p>
-                  Sistem penjemputan siswa multi-sekolah dengan pengelolaan
-                  siswa, pickup person, verifikasi wajah, liveness,
-                  pickup event, dan akses berdasarkan role.
-                </p>
-
-                <div class="tag-list">
-                  <span>Laravel</span>
-                  <span>React</span>
-                  <span>TypeScript</span>
-                  <span>Inertia</span>
-                </div>
-
-                <div class="project-links hosted-project-links">
-                  <button
-                    type="button"
-                    class="text-link project-open project-detail-trigger"
-                    aria-label="Lihat detail SchoolSafe"
-                  >
-                    Lihat detail
-                  </button>
-
-                  <a
-                    class="text-link project-demo-link"
-                    href="https://imkul7.github.io/schoolsafe/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Buka aplikasi
-                  </a>
-                </div>
+          <div class="credentials-col reveal" data-delay="90">
+            <h3 class="sub-heading">Alur Kerja</h3>
+            <div class="credential-card">
+              <div class="credential-mark" aria-hidden="true">BE</div>
+              <div class="credential-info">
+                <strong>Backend &amp; Integrasi Web</strong>
+                <p>Pahami kebutuhan role, rancang database &amp; API, bangun bertahap, lalu uji alur utama.</p>
+                <span>Fokus: PHP • Laravel • MySQL • REST API</span>
               </div>
-            </article>
+            </div>
+          </div>
+        </div>
 
-          <div class="project-grid">
-            <a
-  class="project-card project-compact project-link-card reveal"
-  href="https://studyflow.xo.je/"
-  target="_blank"
-  rel="noopener noreferrer"
-  aria-label="Buka aplikasi StudyFlow"
->
-  <div class="project-visual has-screenshot">
-    <img
-      class="project-screenshot"
-      src="assets/studyflow-landing.png"
-      alt="Tampilan landing page aplikasi StudyFlow"
-      loading="lazy"
-    />
-  </div>
+        <!-- 3-Column Verified Metrics -->
+        <div class="stats-grid reveal">
+          <article class="stat-card">
+            <div class="stat-top">
+              <span class="stat-icon" aria-hidden="true">&lt;/&gt;</span>
+              <strong class="stat-value">4</strong>
+            </div>
+            <h4>PROYEK UTAMA</h4>
+            <p>Aplikasi web dengan demo aktif</p>
+          </article>
 
-  <div class="project-copy">
-    <div class="project-topline">
-      <span class="project-index">02</span>
-      <span class="project-status live">LIVE DEMO</span>
-    </div>
+          <article class="stat-card">
+            <div class="stat-top">
+              <span class="stat-icon" aria-hidden="true">{ }</span>
+              <strong class="stat-value">3</strong>
+            </div>
+            <h4>PROYEK LARAVEL</h4>
+            <p>Multi-role, Sanctum API, &amp; Blade</p>
+          </article>
 
-    <h3>StudyFlow</h3>
+          <article class="stat-card">
+            <div class="stat-top">
+              <span class="stat-icon" aria-hidden="true">IF</span>
+              <strong class="stat-value">3,87</strong>
+            </div>
+            <h4>IPK AKADEMIK</h4>
+            <p>S1 Teknik Informatika, Semester 4</p>
+          </article>
+        </div>
 
-    <p>
-      Aplikasi manajemen belajar dengan subject, task, notes, agenda,
-      focus timer, study session, analytics, dan dashboard admin.
-    </p>
+        <!-- Visual Break Spotlight Panel (mengikuti ritme 2 kolom panel musik di referensi) -->
+        <div class="spotlight-panel reveal">
+          <div class="spotlight-copy">
+            <h3 class="spotlight-title">
+              <span>Proyek unggulan.</span>
+              <span class="title-accent">SchoolSafe.</span>
+            </h3>
+            <p>
+              Sistem penjemputan siswa multi-sekolah yang saya bangun untuk memastikan proses verifikasi penjemput berjalan terstruktur, terisolasi per sekolah, dan tercatat jelas di setiap tahapnya.
+            </p>
+            <button type="button" class="btn btn-secondary btn-sm" data-open-project="schoolsafe">
+              <span>Lihat Detail SchoolSafe</span>
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
 
-    <div class="tag-list">
-      <span>Laravel API</span>
-      <span>React</span>
-      <span>TypeScript</span>
-      <span>Sanctum</span>
-    </div>
-
-    <span class="text-link project-demo-link">
-      Buka aplikasi <span aria-hidden="true"></span>
-    </span>
-  </div>
-</a>
-
-            <a
-  class="project-card project-compact project-link-card reveal"
-  data-delay="100"
-  href="https://workoutapp.xo.je/"
-  target="_blank"
-  rel="noopener noreferrer"
-  aria-label="Buka aplikasi WorkoutApp"
->
-  <div class="project-visual has-screenshot">
-    <img
-      class="project-screenshot"
-      src="assets/workoutapp-landing.png"
-      alt="Tampilan landing page aplikasi WorkoutApp"
-      loading="lazy"
-    />
-  </div>
-
-  <div class="project-copy">
-    <div class="project-topline">
-      <span class="project-index">03</span>
-      <span class="project-status live">LIVE DEMO</span>
-    </div>
-
-    <h3>WorkoutApp</h3>
-
-    <p>
-      Aplikasi kebugaran untuk memilih program, menjalankan workout
-      session, menyimpan progres, serta melihat statistik profil.
-    </p>
-
-    <div class="tag-list">
-      <span>Laravel</span>
-      <span>Blade</span>
-      <span>JavaScript</span>
-      <span>MySQL</span>
-    </div>
-
-    <span class="text-link project-demo-link">
-      Buka aplikasi <span aria-hidden="true"></span>
-    </span>
-  </div>
-</a>
-
-            <a
-              class="project-card project-compact project-link-card reveal"
-              data-project="edugate"
-              href="https://imkul7.github.io/edugate/"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Buka aplikasi EduGate"
-            >
-              <div class="project-visual has-screenshot">
-                <img
-                  class="project-screenshot"
-                  src="assets/edugate-landing.png"
-                  alt="Tampilan landing page aplikasi EduGate"
-                  loading="lazy"
-                />
+          <div class="spotlight-showcase">
+            <div class="spotlight-media">
+              <img
+                src="assets/schoolsafe-landing.png"
+                alt="Cuplikan aplikasi SchoolSafe"
+                width="640"
+                height="360"
+                loading="lazy"
+                decoding="async"
+              />
+              <div class="spotlight-media-meta">
+                <strong>SchoolSafe</strong>
+                <span>Laravel 12 • React • TypeScript • Inertia</span>
               </div>
-
-              <div class="project-copy">
-                <div class="project-topline">
-                  <span class="project-index">04</span>
-                  <span class="project-status live">LIVE DEMO</span>
-                </div>
-
-                <h3>EduGate</h3>
-
-                <p>
-                  Sistem penerimaan peserta didik dengan formulir admisi,
-                  upload dokumen, pembayaran, verifikasi admin, seleksi,
-                  dan notifikasi.
-                </p>
-
-                <div class="tag-list">
-                  <span>Node.js</span>
-                  <span>Express</span>
-                  <span>React</span>
-                  <span>MySQL</span>
-                </div>
-
-                <span class="text-link project-demo-link">
-                  Buka aplikasi
-                </span>
-              </div>
-            </a>
-
-            <article class="project-card project-compact project-note reveal" data-delay="100">
-              <div class="note-symbol">+</div><div class="project-copy"><p class="eyebrow">NEXT CHAPTER</p><h3>Terus membangun.</h3><p>Saya sedang memperbaiki dokumentasi, testing, keamanan API, dan kesiapan deployment dari setiap project.</p><a class="button button-secondary button-small" href="https://github.com/imKul7" target="_blank" rel="noreferrer">Lihat GitHub<span></span></a></div>
-            </article>
+              <a class="spotlight-play" href="https://imkul7.github.io/schoolsafe/" target="_blank" rel="noopener noreferrer" aria-label="Buka Live Demo SchoolSafe">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
+              </a>
+            </div>
+            <ol class="spotlight-list">
+              <li><span>01</span><strong>Multi-Role &amp; Isolasi Sekolah</strong><em>5 Role</em></li>
+              <li><span>02</span><strong>Verifikasi Wajah &amp; Liveness</strong><em>Pickup Flow</em></li>
+              <li><span>03</span><strong>Transaksi, Idempotency &amp; Audit</strong><em>Backend</em></li>
+            </ol>
           </div>
         </div>
       </div>
     </section>
 
-    <section
-  class="section"
-  id="proses"
-  aria-labelledby="proses-title"
->
-  <div class="container">
-    <div class="section-heading split-heading reveal">
-      <div>
-        <p class="eyebrow">04 - PROSES</p>
+    <!-- 00:24 - 00:38 | PORTOFOLIO -->
+    <section class="section portfolio" id="portofolio" aria-labelledby="portfolio-heading">
+      <div class="container">
+        <h2 id="portfolio-heading" class="section-title glitch-title reveal">Portofolio</h2>
 
-        <h2 id="proses-title">
-          Cara saya mengerjakan proyek.
-        </h2>
-      </div>
+        <div class="tabs-shell reveal">
+          <div class="tablist" role="tablist" aria-label="Kategori portofolio">
+            <button type="button" class="tab-btn" role="tab" id="tab-proyek" aria-selected="true" data-tab="proyek">
+              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="m8 9-3 3 3 3m8-6 3 3-3 3m-5 2 2-10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Proyek</span>
+            </button>
+            <button type="button" class="tab-btn" role="tab" id="tab-teknologi" aria-selected="false" tabindex="-1" data-tab="teknologi">
+              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 2 2 7l10 5 10-5-10-5ZM2 17l10 5 10-5M2 12l10 5 10-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>Teknologi</span>
+            </button>
+          </div>
+        </div>
 
-      <p>
-        Alur belajar dan pengembangan yang saya gunakan agar setiap
-        fitur dapat dikerjakan secara lebih terarah.
-      </p>
-    </div>
+        <div class="tab-panels">
+          <!-- Tab Panel: Proyek -->
+          <div class="tab-panel" role="tabpanel" id="panel-proyek" aria-labelledby="tab-proyek">
+            <div class="projects-grid">
+              <article class="project-card">
+                <div class="project-thumb">
+                  <img src="assets/schoolsafe-landing.png" alt="Tampilan aplikasi SchoolSafe" width="640" height="400" loading="lazy" decoding="async" />
+                </div>
+                <div class="project-body">
+                  <h3>SchoolSafe</h3>
+                  <p>Sistem penjemputan siswa multi-sekolah dengan pengelolaan siswa, pickup person, verifikasi wajah, liveness, dan akses berbasis role.</p>
+                  <div class="project-actions">
+                    <button type="button" class="project-detail-btn" data-open-project="schoolsafe">
+                      <span>Detail</span>
+                      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
+                    <a class="project-live-link" href="https://imkul7.github.io/schoolsafe/" target="_blank" rel="noopener noreferrer">Live Demo</a>
+                  </div>
+                </div>
+              </article>
 
-    <div class="process-line">
-      <article class="process-card reveal">
-        <span>01</span>
-        <h3>Pahami</h3>
+              <article class="project-card">
+                <div class="project-thumb">
+                  <img src="assets/studyflow-landing.png" alt="Tampilan aplikasi StudyFlow" width="640" height="400" loading="lazy" decoding="async" />
+                </div>
+                <div class="project-body">
+                  <h3>StudyFlow</h3>
+                  <p>Aplikasi manajemen belajar dengan subject, task, catatan, agenda, focus timer, study session, analytics, dan dashboard admin.</p>
+                  <div class="project-actions">
+                    <button type="button" class="project-detail-btn" data-open-project="studyflow">
+                      <span>Detail</span>
+                      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
+                    <a class="project-live-link" href="https://studyflow.xo.je/" target="_blank" rel="noopener noreferrer">Live Demo</a>
+                  </div>
+                </div>
+              </article>
 
-        <p>
-          Memahami pengguna, kebutuhan, role, dan alur utama aplikasi.
-        </p>
-      </article>
+              <article class="project-card">
+                <div class="project-thumb">
+                  <img src="assets/workoutapp-landing.png" alt="Tampilan aplikasi WorkoutApp" width="640" height="400" loading="lazy" decoding="async" />
+                </div>
+                <div class="project-body">
+                  <h3>WorkoutApp</h3>
+                  <p>Aplikasi kebugaran untuk memilih program latihan, menjalankan workout session, mencatat progres, dan memantau statistik profil.</p>
+                  <div class="project-actions">
+                    <button type="button" class="project-detail-btn" data-open-project="workout">
+                      <span>Detail</span>
+                      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
+                    <a class="project-live-link" href="https://workoutapp.xo.je/" target="_blank" rel="noopener noreferrer">Live Demo</a>
+                  </div>
+                </div>
+              </article>
 
-      <article class="process-card reveal" data-delay="80">
-        <span>02</span>
-        <h3>Rancang</h3>
+              <article class="project-card">
+                <div class="project-thumb">
+                  <img src="assets/edugate-landing.png" alt="Tampilan aplikasi EduGate" width="640" height="400" loading="lazy" decoding="async" />
+                </div>
+                <div class="project-body">
+                  <h3>EduGate</h3>
+                  <p>Sistem penerimaan peserta didik dengan formulir admisi, unggah dokumen, pembayaran, verifikasi admin, seleksi, dan notifikasi.</p>
+                  <div class="project-actions">
+                    <button type="button" class="project-detail-btn" data-open-project="edugate">
+                      <span>Detail</span>
+                      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
+                    <a class="project-live-link" href="https://imkul7.github.io/edugate/" target="_blank" rel="noopener noreferrer">Live Demo</a>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
 
-        <p>
-          Menyusun struktur database, route, API, dan tampilan halaman.
-        </p>
-      </article>
-
-      <article class="process-card reveal" data-delay="160">
-        <span>03</span>
-        <h3>Bangun</h3>
-
-        <p>
-          Mengimplementasikan fitur secara bertahap dengan fokus utama
-          pada backend dan integrasi data.
-        </p>
-      </article>
-
-      <article class="process-card reveal" data-delay="240">
-        <span>04</span>
-        <h3>Pelajari dan perbaiki</h3>
-
-        <p>
-          Menguji alur, memperbaiki bug, membaca dokumentasi, dan
-          mempelajari bagian yang belum saya kuasai.
-        </p>
-      </article>
-    </div>
-  </div>
-</section>
-
-    <section class="section section-soft education" aria-labelledby="pendidikan-title">
-      <div class="container education-grid">
-        <div class="section-heading reveal"><p class="eyebrow">05 — PENDIDIKAN</p><h2 id="pendidikan-title">Fondasi akademik.</h2></div>
-        <article class="education-card reveal" data-delay="100">
-          <div><p class="education-year">2024 — SEKARANG</p><h3>Universitas Esa Unggul — Bekasi</h3><p>S1 Teknik Informatika, Fakultas Ilmu Komputer</p></div>
-          <div class="education-meta"><span>Semester 4</span><span>IPK 3,87 / 4,00</span><span>NIM 20240801075</span></div>
-        </article>
+          <!-- Tab Panel: Teknologi -->
+          <div class="tab-panel" role="tabpanel" id="panel-teknologi" aria-labelledby="tab-teknologi" hidden="until-found">
+            <div class="tech-grid">
+              <div class="tech-tile"><span class="tech-badge tech-php">PHP</span><strong>PHP</strong><small>Fokus utama</small></div>
+              <div class="tech-tile"><span class="tech-badge tech-laravel">LV</span><strong>Laravel</strong><small>Fokus utama</small></div>
+              <div class="tech-tile"><span class="tech-badge tech-mysql">SQL</span><strong>MySQL</strong><small>Fokus utama</small></div>
+              <div class="tech-tile"><span class="tech-badge tech-api">API</span><strong>REST API</strong><small>Fokus utama</small></div>
+              <div class="tech-tile"><span class="tech-badge tech-blade">BL</span><strong>Blade</strong><small>Templating</small></div>
+              <div class="tech-tile"><span class="tech-badge tech-html">H5</span><strong>HTML5</strong><small>Frontend</small></div>
+              <div class="tech-tile"><span class="tech-badge tech-css">C3</span><strong>CSS3</strong><small>Frontend</small></div>
+              <div class="tech-tile"><span class="tech-badge tech-js">JS</span><strong>JavaScript</strong><small>Frontend</small></div>
+              <div class="tech-tile"><span class="tech-badge tech-react">RX</span><strong>React</strong><small>Sedang dipelajari</small></div>
+              <div class="tech-tile"><span class="tech-badge tech-ts">TS</span><strong>TypeScript</strong><small>Sedang dipelajari</small></div>
+              <div class="tech-tile"><span class="tech-badge tech-inertia">IN</span><strong>Inertia</strong><small>Sedang dipelajari</small></div>
+              <div class="tech-tile"><span class="tech-badge tech-node">ND</span><strong>Node.js</strong><small>Sedang dipelajari</small></div>
+              <div class="tech-tile"><span class="tech-badge tech-express">EX</span><strong>Express</strong><small>Backend</small></div>
+              <div class="tech-tile"><span class="tech-badge tech-postman">PM</span><strong>Postman</strong><small>API Testing</small></div>
+              <div class="tech-tile"><span class="tech-badge tech-git">GT</span><strong>Git &amp; GitHub</strong><small>Workflow</small></div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
-    <section class="section contact" id="kontak" aria-labelledby="kontak-title">
-      <div class="container contact-shell reveal">
-        <div class="contact-copy"><p class="eyebrow">06 — KONTAK</p><h2 id="kontak-title">Mari membuat sesuatu yang bermanfaat.</h2><p>Terbuka untuk kesempatan magang, project akademik, freelance junior, dan kolaborasi pengembangan web.</p></div>
-        <div class="contact-actions">
-          <a class="contact-row" href="mailto:raffikuldwi@gmail.com"><span>Email</span><strong>raffikuldwi@gmail.com</strong><i></i></a>
-          <a class="contact-row" href="https://wa.me/6281283332378" target="_blank" rel="noreferrer"><span>WhatsApp</span><strong>0812 8333 2378</strong><i></i></a>
-          <a class="contact-row" href="https://github.com/imKul7" target="_blank" rel="noreferrer"><span>GitHub</span><strong>github.com/imKul7</strong><i></i></a>
+    <!-- 00:43 - akhir | KONTAK -->
+    <section class="section contact" id="kontak" aria-labelledby="contact-heading">
+      <div class="container">
+        <h2 id="contact-heading" class="section-title glitch-title reveal">Hubungi Saya</h2>
+
+        <div class="contact-grid">
+          <div class="contact-panel reveal">
+            <div class="panel-head">
+              <h3>Kirim Pesan</h3>
+              <p>Terbuka untuk kesempatan magang, proyek web junior, dan kolaborasi. Tulis pesan singkat di bawah, lalu kirim langsung lewat WhatsApp atau Email.</p>
+            </div>
+
+            <form class="contact-form" id="contact-form" novalidate>
+              <div class="field">
+                <label for="contact-name">Nama</label>
+                <input id="contact-name" name="name" type="text" placeholder="Nama Anda" autocomplete="name" required />
+              </div>
+
+              <div class="field">
+                <label for="contact-email">Email</label>
+                <input id="contact-email" name="email" type="email" placeholder="email@contoh.com" autocomplete="email" required />
+              </div>
+
+              <div class="field">
+                <label for="contact-message">Pesan</label>
+                <textarea id="contact-message" name="message" rows="4" placeholder="Ceritakan singkat kebutuhan atau proyek Anda..." required></textarea>
+              </div>
+
+              <p class="form-feedback" id="form-feedback" role="status" aria-live="polite"></p>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" data-channel="whatsapp">
+                  <span>Kirim via WhatsApp</span>
+                </button>
+                <button type="button" class="btn btn-secondary" id="send-email-btn">
+                  <span>Kirim via Email</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="contact-panel contact-links-panel reveal" data-delay="90">
+            <div class="panel-head">
+              <h3>Jalur Langsung</h3>
+              <p>Pilih kanal yang paling nyaman untuk menghubungi saya atau meninjau karya dan CV terbaru.</p>
+            </div>
+
+            <div class="direct-links">
+              <a class="direct-row" href="mailto:raffikuldwi@gmail.com">
+                <span class="direct-icon" aria-hidden="true">@</span>
+                <span class="direct-copy">
+                  <strong>Email</strong>
+                  <small>raffikuldwi@gmail.com</small>
+                </span>
+                <span class="direct-arrow" aria-hidden="true">↗</span>
+              </a>
+
+              <a class="direct-row" href="https://wa.me/6281283332378" target="_blank" rel="noopener noreferrer">
+                <span class="direct-icon" aria-hidden="true">WA</span>
+                <span class="direct-copy">
+                  <strong>WhatsApp</strong>
+                  <small>0812 8333 2378</small>
+                </span>
+                <span class="direct-arrow" aria-hidden="true">↗</span>
+              </a>
+
+              <a class="direct-row" href="https://github.com/imKul7" target="_blank" rel="noopener noreferrer">
+                <span class="direct-icon" aria-hidden="true">GH</span>
+                <span class="direct-copy">
+                  <strong>GitHub</strong>
+                  <small>github.com/imKul7</small>
+                </span>
+                <span class="direct-arrow" aria-hidden="true">↗</span>
+              </a>
+
+              <a class="direct-row" href="assets/CV_Dwi_Raffikul_Rahman.pdf" target="_blank" rel="noopener noreferrer">
+                <span class="direct-icon" aria-hidden="true">CV</span>
+                <span class="direct-copy">
+                  <strong>Curriculum Vitae</strong>
+                  <small>CV_Dwi_Raffikul_Rahman.pdf</small>
+                </span>
+                <span class="direct-arrow" aria-hidden="true">↗</span>
+              </a>
+            </div>
+          </div>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer"><div class="container"><p>Â© <span id="year"></span> Dwi Raffikul Rahman.</p><p>Dibangun dengan HTML, CSS, dan JavaScript.</p><a href="#top">Kembali ke atas </a></div></footer>
+  <!-- FOOTER -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-top">
+        <div class="footer-brand">
+          <a class="footer-logo" href="#beranda"><span>&gt;_</span> Dwi.dev</a>
+          <p>Membangun aplikasi web yang rapi, aman, dan terstruktur dengan fokus pada Laravel, MySQL, dan REST API.</p>
+        </div>
 
-  <dialog class="project-modal" id="project-modal" aria-labelledby="modal-title">
-    <div class="modal-shell">
-      <button class="modal-close" type="button" aria-label="Tutup detail proyek">×</button>
-      <p class="eyebrow" id="modal-kicker"></p><h2 id="modal-title"></h2><p class="modal-summary" id="modal-summary"></p>
-      <div class="modal-grid"><div><h3>Kontribusi utama</h3><ul id="modal-contributions"></ul></div><div><h3>Teknologi</h3><div class="tag-list" id="modal-tech"></div><h3>Fokus pengembangan</h3><p id="modal-focus"></p></div></div>
-      <div class="modal-actions" id="modal-actions"></div>
+        <div class="footer-col">
+          <h4>NAVIGASI</h4>
+          <ul>
+            <li><a href="#beranda">Beranda</a></li>
+            <li><a href="#tentang">Tentang Saya</a></li>
+            <li><a href="#portofolio">Portofolio</a></li>
+            <li><a href="#kontak">Kontak</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>TERHUBUNG</h4>
+          <div class="social-icons">
+            <a class="icon-btn" href="https://github.com/imKul7" target="_blank" rel="noopener noreferrer" aria-label="GitHub">
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.04c-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.21.08 1.85 1.24 1.85 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.66.24 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.62-5.49 5.92.43.37.82 1.1.82 2.22v3.29c0 .32.22.7.83.58A12 12 0 0 0 12 .5Z"/></svg>
+            </a>
+            <a class="icon-btn" href="https://wa.me/6281283332378" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M20.52 3.48A11.82 11.82 0 0 0 12.06 0C5.49 0 .14 5.35.14 11.92c0 2.1.55 4.15 1.6 5.96L0 24l6.29-1.65a11.88 11.88 0 0 0 5.77 1.47h.01c6.57 0 11.92-5.35 11.92-11.92 0-3.18-1.24-6.18-3.47-8.42Zm-8.46 18.33h-.01a9.89 9.89 0 0 1-5.04-1.38l-.36-.21-3.73.98 1-3.64-.24-.37a9.86 9.86 0 0 1-1.52-5.27c0-5.46 4.44-9.9 9.91-9.9 2.65 0 5.13 1.03 7 2.9a9.84 9.84 0 0 1 2.9 7c0 5.46-4.45 9.89-9.91 9.89Zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.08-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.48-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.08-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35Z"/></svg>
+            </a>
+            <a class="icon-btn" href="mailto:raffikuldwi@gmail.com" aria-label="Email">
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm0 2 8 5 8-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <p>© <span id="year">2026</span> Dwi Raffikul Rahman. Hak cipta dilindungi.</p>
+        <button type="button" class="back-to-top" id="back-to-top">
+          <span>Kembali ke Atas</span>
+          <span aria-hidden="true">↑</span>
+        </button>
+      </div>
     </div>
-  </dialog>
+  </footer>
 
-  <script src="script.js?v=20260805151811"></script>
+  <!-- 00:38 - 00:43 | DETAIL PROYEK (Full-Page View) -->
+  <section class="project-detail-view" id="project-detail-view" hidden aria-labelledby="detail-title">
+    <div class="container detail-shell">
+      <div class="detail-topbar">
+        <button type="button" class="detail-back-btn" id="detail-back-btn">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Kembali</span>
+        </button>
+        <nav class="detail-breadcrumb" aria-label="Jejak halaman">
+          <span>Portofolio</span>
+          <span aria-hidden="true">&gt;</span>
+          <strong id="detail-crumb">Proyek</strong>
+        </nav>
+      </div>
+
+      <div class="detail-grid">
+        <div class="detail-info">
+          <h1 class="detail-title" id="detail-title"></h1>
+          <p class="detail-summary" id="detail-summary"></p>
+
+          <div class="detail-block">
+            <h2 class="detail-subhead">&lt;/&gt; Teknologi yang Dipakai</h2>
+            <div class="detail-tech-list" id="detail-tech"></div>
+          </div>
+
+          <div class="detail-block">
+            <h2 class="detail-subhead">Kontribusi Utama</h2>
+            <ul class="detail-contributions" id="detail-contributions"></ul>
+          </div>
+
+          <div class="detail-block">
+            <h2 class="detail-subhead">Fokus Pengembangan</h2>
+            <p class="detail-focus" id="detail-focus"></p>
+          </div>
+
+          <div class="detail-actions" id="detail-actions"></div>
+        </div>
+
+        <div class="detail-visual">
+          <div class="detail-image-frame">
+            <img id="detail-image" src="" alt="" width="960" height="600" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script src="script.js"></script>
 </body>
 </html>
-

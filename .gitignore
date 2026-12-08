@@ -1,0 +1,10 @@
+# File sistem operasi
+desktop.ini
+Thumbs.db
+.DS_Store
+
+# File cadangan manual
+*.bak
+*.bak.*
+*.backup
+*.backup-*
