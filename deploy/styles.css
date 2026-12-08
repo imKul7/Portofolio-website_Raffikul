@@ -50,16 +50,8 @@
 }
 
 html {
-  scroll-behavior: smooth;
-  scroll-padding-top: var(--nav-offset);
   background: var(--bg);
   color-scheme: dark;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
 }
 
 body {
@@ -439,7 +431,6 @@ svg {
 .section {
   position: relative;
   padding: 108px 0;
-  scroll-margin-top: var(--nav-offset);
 }
 
 .section + .section::before {

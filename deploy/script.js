@@ -124,13 +124,17 @@
 
   const initPreloader = () => {
     const hash = window.location.hash;
-    const isDetailDeepLink = hash.startsWith('#proyek/');
+    const isDirectHash =
+      hash.startsWith('#proyek/') ||
+      hash === '#tentang' ||
+      hash === '#portofolio' ||
+      hash === '#kontak';
     let alreadySeen = false;
     try {
       alreadySeen = sessionStorage.getItem('drr_preloader_seen') === '1';
     } catch (_) {}
 
-    if (!preloader || reducedMotion || isDetailDeepLink || alreadySeen) {
+    if (!preloader || reducedMotion || isDirectHash || alreadySeen) {
       finishPreloader(true);
       return;
     }
@@ -967,16 +971,73 @@
   };
 
   /* =========================================================
-     6. SLIDING NAVBAR INDICATOR, ANTI-JITTER SCROLL SPY & REVEAL
+     6. SLIDING NAVBAR INDICATOR, UNIFIED TARGET SCROLL & REVEAL
      ========================================================= */
   const initNavigationAndReveal = () => {
     const capsule = document.getElementById('nav-capsule');
     const indicator = document.getElementById('nav-indicator');
     const navLinks = [...document.querySelectorAll('.nav-link')];
     const sections = [...document.querySelectorAll('main > section[id]')];
+    const validSectionIds = new Set(sections.map((s) => s.id));
 
     let currentSection = 'beranda';
-    let clickLockUntil = 0;
+    let programmaticSeq = 0;
+    let isProgrammaticScroll = false;
+    let settleFallbackTimer = 0;
+
+    const getNavbarClearance = () => {
+      const navRect = capsule ? capsule.getBoundingClientRect() : null;
+      const navBottom = navRect ? navRect.bottom : 62;
+      const breathingGap = window.innerWidth <= 760 ? 18 : 22;
+      return Math.round(navBottom + breathingGap);
+    };
+
+    const getSectionAnchorElement = (sectionId) => {
+      if (sectionId === 'tentang') {
+        return (
+          document.querySelector('#tentang .about-trio') ||
+          document.getElementById('about-heading') ||
+          document.getElementById('tentang')
+        );
+      }
+      if (sectionId === 'portofolio') {
+        return (
+          document.getElementById('portfolio-heading') ||
+          document.getElementById('portofolio')
+        );
+      }
+      if (sectionId === 'kontak') {
+        return (
+          document.getElementById('contact-heading') ||
+          document.getElementById('kontak')
+        );
+      }
+      return document.getElementById(sectionId);
+    };
+
+    const getLayoutTop = (el) => {
+      let top = 0;
+      let node = el;
+      while (node) {
+        top += node.offsetTop || 0;
+        node = node.offsetParent;
+      }
+      return top;
+    };
+
+    const computeSectionScrollTop = (sectionId) => {
+      if (sectionId === 'beranda') return 0;
+      const targetEl = getSectionAnchorElement(sectionId);
+      if (!targetEl) return 0;
+      // Use layout offsetTop so pre-reveal translateY(20px) never skews final landing position
+      const absoluteTop = getLayoutTop(targetEl);
+      const clearance = getNavbarClearance();
+      const maxScroll = Math.max(
+        0,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      return Math.max(0, Math.min(maxScroll, Math.round(absoluteTop - clearance)));
+    };
 
     const moveIndicator = (targetLink, animate = true) => {
       if (!indicator || !targetLink) return;
@@ -991,6 +1052,7 @@
     };
 
     const setActiveNav = (id, { animate = true } = {}) => {
+      if (!validSectionIds.has(id)) return;
       currentSection = id;
       let activeLink = null;
       navLinks.forEach((link) => {
@@ -1006,41 +1068,106 @@
       if (activeLink) moveIndicator(activeLink, animate);
     };
 
-    // Click glides indicator directly to target section without intermediate flicker
-    navLinks.forEach((link) => {
-      link.addEventListener('click', () => {
-        const targetId = link.dataset.section;
-        if (!targetId) return;
-        clickLockUntil = performance.now() + 850;
-        setActiveNav(targetId, { animate: true });
-      });
-    });
+    const releaseProgrammaticLock = () => {
+      isProgrammaticScroll = false;
+      window.clearTimeout(settleFallbackTimer);
+      settleFallbackTimer = 0;
+    };
 
-    // Scroll spy with boundary hysteresis to prevent back-and-forth jitter
+    const scrollToSection = (
+      sectionId,
+      { smooth = true, updateHash = true } = {}
+    ) => {
+      if (!validSectionIds.has(sectionId)) return;
+
+      // Cancel any previous navigation so rapid clicks always honor the last target
+      programmaticSeq += 1;
+      const seq = programmaticSeq;
+      window.clearTimeout(settleFallbackTimer);
+
+      const targetY = computeSectionScrollTop(sectionId);
+      const useSmooth = smooth && !reducedMotion;
+
+      if (updateHash) {
+        const nextHash = `#${sectionId}`;
+        if (window.location.hash !== nextHash) {
+          history.pushState(null, '', nextHash);
+        }
+      }
+
+      setActiveNav(sectionId, { animate: useSmooth });
+
+      if (!useSmooth || Math.abs(window.scrollY - targetY) <= 1) {
+        isProgrammaticScroll = false;
+        window.scrollTo({ top: targetY, behavior: 'auto' });
+        return;
+      }
+
+      isProgrammaticScroll = true;
+      window.scrollTo({ top: targetY, behavior: 'smooth' });
+
+      // Release lock right when smooth scroll settles (scrollend + idle fallback)
+      const onScrollEnd = () => {
+        if (seq !== programmaticSeq) return;
+        releaseProgrammaticLock();
+      };
+      window.addEventListener('scrollend', onScrollEnd, { once: true });
+
+      settleFallbackTimer = window.setTimeout(() => {
+        if (seq !== programmaticSeq) return;
+        releaseProgrammaticLock();
+      }, 1100);
+    };
+
+    // Single unified click handler for ALL in-page section links (navbar, hero CTAs, about, footer)
+    document
+      .querySelectorAll('a[href^="#"]')
+      .forEach((anchor) => {
+        const href = anchor.getAttribute('href');
+        if (!href || href.length < 2) return;
+        const targetId = href.slice(1);
+        if (!validSectionIds.has(targetId)) return;
+
+        anchor.addEventListener('click', (event) => {
+          event.preventDefault();
+          scrollToSection(targetId, { smooth: true, updateHash: true });
+        });
+      });
+
+    // If user starts manual wheel/touch scroll during smooth scroll, immediately hand control back
+    window.addEventListener('wheel', releaseProgrammaticLock, { passive: true });
+    window.addEventListener('touchstart', releaseProgrammaticLock, { passive: true });
+
+    // Scroll spy aligned with actual visual content anchors + hysteresis
     let scrollTicking = false;
     const evaluateScrollSection = () => {
       scrollTicking = false;
-      if (performance.now() < clickLockUntil) return;
+      if (isProgrammaticScroll) return;
 
       const scrollY = window.scrollY;
       const vh = window.innerHeight;
       const docH = document.documentElement.scrollHeight;
 
-      // Near bottom of page -> Kontak
-      if (scrollY + vh >= docH - 64) {
+      if (scrollY <= 12) {
+        if (currentSection !== 'beranda') setActiveNav('beranda');
+        return;
+      }
+
+      if (scrollY + vh >= docH - 48) {
         if (currentSection !== 'kontak') setActiveNav('kontak');
         return;
       }
 
-      // Trigger line sits ~34% down the viewport
-      const probeY = scrollY + vh * 0.34;
-      let bestId = sections[0]?.id || 'beranda';
+      const probeLine = getNavbarClearance() + Math.min(140, vh * 0.18);
+      let bestId = 'beranda';
 
       for (const sec of sections) {
-        const top = sec.offsetTop;
-        // Apply 40px hysteresis margin for the currently active section
-        const margin = sec.id === currentSection ? -40 : 40;
-        if (probeY >= top + margin) {
+        if (sec.id === 'beranda') continue;
+        const anchorEl = getSectionAnchorElement(sec.id);
+        if (!anchorEl) continue;
+        const topInView = anchorEl.getBoundingClientRect().top;
+        const hysteresis = sec.id === currentSection ? 36 : -36;
+        if (topInView <= probeLine + hysteresis) {
           bestId = sec.id;
         }
       }
@@ -1053,6 +1180,12 @@
     window.addEventListener(
       'scroll',
       () => {
+        if (isProgrammaticScroll) {
+          // Keep extending short idle-settle timer while smooth scroll is actively moving
+          window.clearTimeout(settleFallbackTimer);
+          settleFallbackTimer = window.setTimeout(releaseProgrammaticLock, 180);
+          return;
+        }
         if (!scrollTicking) {
           scrollTicking = true;
           requestAnimationFrame(evaluateScrollSection);
@@ -1061,6 +1194,24 @@
       { passive: true }
     );
 
+    // Handle direct URL reload on #tentang, #portofolio, #kontak and Back/Forward
+    const handleHashLanding = (smooth = false) => {
+      const hash = window.location.hash;
+      if (!hash || hash.startsWith('#proyek/')) return;
+      const targetId = hash.slice(1);
+      if (validSectionIds.has(targetId)) {
+        scrollToSection(targetId, { smooth, updateHash: false });
+      }
+    };
+
+    window.addEventListener('hashchange', () => handleHashLanding(true));
+    window.addEventListener('popstate', () => {
+      const hash = window.location.hash;
+      if (hash && !hash.startsWith('#proyek/')) {
+        handleHashLanding(true);
+      }
+    });
+
     const syncIndicatorNoAnim = () => {
       const active = navLinks.find((l) => l.dataset.section === currentSection) || navLinks[0];
       moveIndicator(active, false);
@@ -1068,10 +1219,23 @@
 
     window.addEventListener('resize', syncIndicatorNoAnim, { passive: true });
     if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(syncIndicatorNoAnim);
+      document.fonts.ready.then(() => {
+        syncIndicatorNoAnim();
+        if (window.location.hash && !window.location.hash.startsWith('#proyek/')) {
+          handleHashLanding(false);
+        }
+      });
     }
+
     if (capsule) {
-      requestAnimationFrame(() => setActiveNav('beranda', { animate: false }));
+      requestAnimationFrame(() => {
+        const initialHash = window.location.hash.slice(1);
+        if (validSectionIds.has(initialHash)) {
+          scrollToSection(initialHash, { smooth: false, updateHash: false });
+        } else {
+          setActiveNav('beranda', { animate: false });
+        }
+      });
     }
 
     // Scroll reveal + brief section title transition
@@ -1101,9 +1265,7 @@
     }
 
     document.getElementById('back-to-top')?.addEventListener('click', () => {
-      clickLockUntil = performance.now() + 800;
-      setActiveNav('beranda', { animate: true });
-      window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+      scrollToSection('beranda', { smooth: true, updateHash: true });
     });
   };
 
