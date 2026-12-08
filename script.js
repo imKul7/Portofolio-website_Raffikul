@@ -188,7 +188,7 @@
   };
 
   /* =========================================================
-     2. BACKGROUND STARS & CRISP DIAGONAL FALLING METEORS
+     2. METEOR SHOWER (5-10 DESKTOP, 3-5 MOBILE) & TWINKLING STARS
      ========================================================= */
   const initParticlesAndMeteors = () => {
     const canvas = document.getElementById('bg-particles');
@@ -199,12 +199,46 @@
     let width = 0;
     let height = 0;
     let stars = [];
-    let meteor = null;
+    let meteors = [];
     let rafId = 0;
-    let nextMeteorAt = Number.POSITIVE_INFINITY;
     let isRunning = false;
 
     const isMobile = () => width <= 760;
+
+    const starPalette = [
+      [244, 242, 233], // Soft Ivory
+      [200, 205, 213], // Soft Silver
+      [118, 174, 255]  // Light Blue
+    ];
+
+    const createMeteor = (initialStagger = false) => {
+      const mobile = isMobile();
+      const angleDeg = 136 + Math.random() * 14; // Diagonal upper-right -> lower-left
+      const rad = (angleDeg * Math.PI) / 180;
+      const speed = mobile ? 6.5 + Math.random() * 3.2 : 8.5 + Math.random() * 5.2;
+      const tailLen = mobile ? 85 + Math.random() * 55 : 120 + Math.random() * 110;
+      const brightness = 0.58 + Math.random() * 0.42;
+      const tint = Math.random() < 0.35 ? 'ivory' : 'blue';
+
+      const startX = width * (0.28 + Math.random() * 0.86);
+      const startY = -30 + Math.random() * (height * 0.48);
+
+      return {
+        x: startX,
+        y: startY,
+        vx: Math.cos(rad) * speed,
+        vy: Math.sin(rad) * speed,
+        ux: Math.cos(rad),
+        uy: Math.sin(rad),
+        tailLen,
+        brightness,
+        tint,
+        width: (mobile ? 1.1 : 1.3) + Math.random() * 0.85,
+        life: 0,
+        maxLife: (mobile ? 38 : 48) + Math.random() * 26,
+        delay: initialStagger ? Math.floor(Math.random() * 90) : Math.floor(Math.random() * 38)
+      };
+    };
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -214,133 +248,141 @@
       canvas.height = Math.floor(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const count = isMobile()
-        ? Math.min(28, Math.max(16, Math.floor((width * height) / 22000)))
-        : Math.min(54, Math.max(26, Math.floor((width * height) / 28000)));
+      const mobile = isMobile();
+      const starCount = mobile
+        ? Math.min(58, Math.max(36, Math.floor((width * height) / 9000)))
+        : Math.min(130, Math.max(78, Math.floor((width * height) / 11500)));
 
-      stars = Array.from({ length: count }, () => ({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        r: Math.random() * 1.1 + 0.35,
-        a: Math.random() * 0.42 + 0.14,
-        vy: Math.random() * 0.06 + 0.015
-      }));
+      stars = Array.from({ length: starCount }, (_, idx) => {
+        const rgb = starPalette[idx % starPalette.length];
+        const isCross = idx < (mobile ? 5 : 10);
+        return {
+          x: Math.random() * width,
+          y: Math.random() * height,
+          r: isCross ? 1.35 + Math.random() * 0.7 : 0.45 + Math.random() * 1.05,
+          baseA: isCross ? 0.48 + Math.random() * 0.3 : 0.16 + Math.random() * 0.42,
+          phase: Math.random() * Math.PI * 2,
+          twinkleSpeed: 0.015 + Math.random() * 0.035,
+          rgb,
+          isCross
+        };
+      });
+
+      const targetMeteors = mobile ? 4 : 7;
+      meteors = Array.from({ length: targetMeteors }, () => createMeteor(true));
 
       if (reducedMotion) drawStatic();
+    };
+
+    const drawCrossSparkle = (x, y, size, alpha, rgb) => {
+      ctx.save();
+      ctx.strokeStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${(alpha * 0.82).toFixed(3)})`;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(x - size, y);
+      ctx.lineTo(x + size, y);
+      ctx.moveTo(x, y - size);
+      ctx.lineTo(x, y + size);
+      ctx.stroke();
+
+      ctx.fillStyle = `rgba(244, 242, 233, ${alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(x, y, 1.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     };
 
     const drawStatic = () => {
       ctx.clearRect(0, 0, width, height);
       for (const s of stars) {
-        ctx.fillStyle = `rgba(219, 234, 254, ${s.a})`;
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-        ctx.fill();
+        if (s.isCross) {
+          drawCrossSparkle(s.x, s.y, 4.5, s.baseA, s.rgb);
+        } else {
+          ctx.fillStyle = `rgba(${s.rgb[0]}, ${s.rgb[1]}, ${s.rgb[2]}, ${s.baseA})`;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
     };
 
-    const spawnMeteor = () => {
-      const mobile = isMobile();
-      // Diagonal from upper-right toward lower-left
-      const angleDeg = 138 + Math.random() * 12; // 138deg - 150deg
-      const rad = (angleDeg * Math.PI) / 180;
-      const speed = mobile ? 7.5 + Math.random() * 2 : 10.5 + Math.random() * 3.5;
-      const tailLen = mobile ? 95 + Math.random() * 35 : 155 + Math.random() * 65;
-
-      const startX = width * (0.48 + Math.random() * 0.56);
-      const startY = -20 + Math.random() * (height * 0.34);
-
-      meteor = {
-        x: startX,
-        y: startY,
-        vx: Math.cos(rad) * speed,
-        vy: Math.sin(rad) * speed,
-        ux: Math.cos(rad),
-        uy: Math.sin(rad),
-        tailLen,
-        life: 0,
-        maxLife: mobile ? 42 + Math.random() * 12 : 52 + Math.random() * 18
-      };
-    };
-
-    const scheduleNextMeteor = (now, first = false) => {
-      if (first) {
-        nextMeteorAt = now + 1350; // First meteor ~1.35s after hero is ready
-      } else {
-        const minGap = isMobile() ? 7500 : 4800;
-        const span = isMobile() ? 5000 : 4200;
-        nextMeteorAt = now + minGap + Math.random() * span;
-      }
-    };
-
-    const frame = (now) => {
+    const frame = () => {
       if (!isRunning) return;
       ctx.clearRect(0, 0, width, height);
 
-      // Subtle sparse stars
+      // Persistent twinkling stars + cross-sparkle stars
       for (const s of stars) {
-        s.y += s.vy;
-        if (s.y > height + 4) {
-          s.y = -4;
-          s.x = Math.random() * width;
+        s.phase += s.twinkleSpeed;
+        const twinkle = 0.55 + 0.45 * Math.sin(s.phase);
+        const alpha = Math.min(1, s.baseA * twinkle);
+
+        if (s.isCross) {
+          drawCrossSparkle(s.x, s.y, 3.8 + twinkle * 2.8, alpha, s.rgb);
+        } else {
+          ctx.fillStyle = `rgba(${s.rgb[0]}, ${s.rgb[1]}, ${s.rgb[2]}, ${alpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fill();
         }
-        ctx.fillStyle = `rgba(219, 234, 254, ${s.a})`;
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-        ctx.fill();
       }
 
-      // Single crisp diagonal meteor
-      if (!meteor && now >= nextMeteorAt) {
-        spawnMeteor();
-      }
+      // Concurrent meteor shower
+      for (let i = 0; i < meteors.length; i += 1) {
+        const m = meteors[i];
+        if (m.delay > 0) {
+          m.delay -= 1;
+          continue;
+        }
 
-      if (meteor) {
-        meteor.x += meteor.vx;
-        meteor.y += meteor.vy;
-        meteor.life += 1;
+        m.x += m.vx;
+        m.y += m.vy;
+        m.life += 1;
 
-        const progress = meteor.life / meteor.maxLife;
-        const fadeIn = Math.min(1, progress * 5);
-        const fadeOut = Math.max(0, 1 - Math.max(0, (progress - 0.65) / 0.35));
-        const alpha = fadeIn * fadeOut;
+        const progress = m.life / m.maxLife;
+        const fadeIn = Math.min(1, progress * 5.5);
+        const fadeOut = Math.max(0, 1 - Math.max(0, (progress - 0.62) / 0.38));
+        const alpha = fadeIn * fadeOut * m.brightness;
 
-        const tailX = meteor.x - meteor.ux * meteor.tailLen;
-        const tailY = meteor.y - meteor.uy * meteor.tailLen;
+        const tailX = m.x - m.ux * m.tailLen;
+        const tailY = m.y - m.uy * m.tailLen;
 
-        // Tapered luminous tail
-        const grad = ctx.createLinearGradient(meteor.x, meteor.y, tailX, tailY);
-        grad.addColorStop(0, `rgba(239, 246, 255, ${(alpha * 0.95).toFixed(3)})`);
-        grad.addColorStop(0.18, `rgba(96, 165, 250, ${(alpha * 0.72).toFixed(3)})`);
-        grad.addColorStop(0.55, `rgba(37, 99, 235, ${(alpha * 0.24).toFixed(3)})`);
-        grad.addColorStop(1, 'rgba(37, 99, 235, 0)');
+        const grad = ctx.createLinearGradient(m.x, m.y, tailX, tailY);
+        if (m.tint === 'ivory') {
+          grad.addColorStop(0, `rgba(244, 242, 233, ${(alpha * 0.96).toFixed(3)})`);
+          grad.addColorStop(0.22, `rgba(200, 205, 213, ${(alpha * 0.68).toFixed(3)})`);
+          grad.addColorStop(0.6, `rgba(118, 174, 255, ${(alpha * 0.24).toFixed(3)})`);
+        } else {
+          grad.addColorStop(0, `rgba(244, 242, 233, ${(alpha * 0.95).toFixed(3)})`);
+          grad.addColorStop(0.2, `rgba(118, 174, 255, ${(alpha * 0.78).toFixed(3)})`);
+          grad.addColorStop(0.58, `rgba(56, 123, 255, ${(alpha * 0.28).toFixed(3)})`);
+        }
+        grad.addColorStop(1, 'rgba(56, 123, 255, 0)');
 
         ctx.strokeStyle = grad;
-        ctx.lineWidth = isMobile() ? 1.5 : 1.9;
+        ctx.lineWidth = m.width;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(meteor.x, meteor.y);
+        ctx.moveTo(m.x, m.y);
         ctx.lineTo(tailX, tailY);
         ctx.stroke();
 
-        // Bright small head + tight blue halo
-        const headGlow = ctx.createRadialGradient(meteor.x, meteor.y, 0.5, meteor.x, meteor.y, 9);
-        headGlow.addColorStop(0, `rgba(255, 255, 255, ${(alpha * 0.95).toFixed(3)})`);
-        headGlow.addColorStop(0.35, `rgba(147, 197, 253, ${(alpha * 0.55).toFixed(3)})`);
-        headGlow.addColorStop(1, 'rgba(59, 130, 246, 0)');
+        // Bright meteor head
+        const headGlow = ctx.createRadialGradient(m.x, m.y, 0.4, m.x, m.y, 8);
+        headGlow.addColorStop(0, `rgba(244, 242, 233, ${(alpha * 0.95).toFixed(3)})`);
+        headGlow.addColorStop(0.4, `rgba(118, 174, 255, ${(alpha * 0.5).toFixed(3)})`);
+        headGlow.addColorStop(1, 'rgba(56, 123, 255, 0)');
         ctx.fillStyle = headGlow;
         ctx.beginPath();
-        ctx.arc(meteor.x, meteor.y, 9, 0, Math.PI * 2);
+        ctx.arc(m.x, m.y, 8, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
         ctx.beginPath();
-        ctx.arc(meteor.x, meteor.y, 1.8, 0, Math.PI * 2);
+        ctx.arc(m.x, m.y, 1.6, 0, Math.PI * 2);
         ctx.fill();
 
-        if (meteor.life >= meteor.maxLife || meteor.x < -120 || meteor.y > height + 120) {
-          meteor = null;
-          scheduleNextMeteor(now, false);
+        if (m.life >= m.maxLife || m.x < -160 || m.y > height + 160) {
+          meteors[i] = createMeteor(false);
         }
       }
 
@@ -365,16 +407,14 @@
       if (document.hidden) {
         stop();
       } else if (!reducedMotion) {
-        scheduleNextMeteor(performance.now(), false);
         start();
       }
     });
 
     onHeroReady(() => {
-      if (!reducedMotion) {
-        scheduleNextMeteor(performance.now(), true);
-        start();
-      }
+      const heroTitle = document.querySelector('.noir-hero');
+      if (heroTitle) heroTitle.classList.add('noir-revealed');
+      if (!reducedMotion) start();
     });
   };
 
@@ -436,9 +476,9 @@
       });
     }
 
-    // Local edge reflection on buttons, navbar capsule, project cards, and direct rows
+    // Local LED edge reflection on interactive & framed surfaces
     const interactiveSurfaces = document.querySelectorAll(
-      '.btn, .project-card, .direct-row, .nav-capsule'
+      '.btn, .icon-btn, .project-card, .credential-card, .stat-card, .tech-tile, .direct-row, .nav-capsule'
     );
 
     interactiveSurfaces.forEach((el) => {
@@ -457,6 +497,44 @@
 
       el.addEventListener('pointerleave', () => {
         el.style.setProperty('--spot-alpha', '0');
+      });
+    });
+
+    // Subtle magnetic hover on primary controls & social icons
+    document.querySelectorAll('.btn, .icon-btn, .back-to-top').forEach((el) => {
+      el.addEventListener(
+        'pointermove',
+        (event) => {
+          const rect = el.getBoundingClientRect();
+          const dx = (event.clientX - (rect.left + rect.width / 2)) / (rect.width / 2);
+          const dy = (event.clientY - (rect.top + rect.height / 2)) / (rect.height / 2);
+          el.style.transform = `translate3d(${(dx * 4.5).toFixed(2)}px, ${(dy * 3.5).toFixed(2)}px, 0)`;
+        },
+        { passive: true }
+      );
+
+      el.addEventListener('pointerleave', () => {
+        el.style.transform = '';
+      });
+    });
+
+    // Gentle 3D perspective tilt on project cards
+    document.querySelectorAll('.project-card').forEach((card) => {
+      card.addEventListener(
+        'pointermove',
+        (event) => {
+          const rect = card.getBoundingClientRect();
+          const px = (event.clientX - rect.left) / rect.width - 0.5;
+          const py = (event.clientY - rect.top) / rect.height - 0.5;
+          const rotY = (px * 7.5).toFixed(2);
+          const rotX = (-py * 6.5).toFixed(2);
+          card.style.transform = `perspective(920px) rotateX(${rotX}deg) rotateY(${rotY}deg) translateY(-4px)`;
+        },
+        { passive: true }
+      );
+
+      card.addEventListener('pointerleave', () => {
+        card.style.transform = '';
       });
     });
   };

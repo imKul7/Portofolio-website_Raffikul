@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content="Portofolio Dwi Raffikul Rahman — Mahasiswa Teknik Informatika dan Junior Web Developer yang berfokus pada PHP, Laravel, MySQL, REST API, serta pengembangan aplikasi web." />
-  <meta name="theme-color" content="#040814" />
+  <meta name="theme-color" content="#060912" />
   <meta property="og:title" content="Dwi Raffikul Rahman — Junior Web Developer" />
   <meta property="og:description" content="Portofolio proyek web Dwi Raffikul Rahman: SchoolSafe, StudyFlow, WorkoutApp, dan EduGate." />
   <meta property="og:type" content="website" />
@@ -15,7 +15,7 @@
   <link rel="manifest" href="site.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Road+Rage&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <script>document.documentElement.classList.add('js');</script>
 </head>
@@ -35,10 +35,12 @@
     </div>
   </div>
 
-  <!-- Background lighting + meteors/starfield stage -->
+  <!-- Background lighting + aurora + meteor shower/starfield stage -->
   <div class="bg-stage" aria-hidden="true">
+    <div class="bg-aurora"></div>
     <div class="bg-glow bg-glow-left"></div>
     <div class="bg-glow bg-glow-right"></div>
+    <div class="bg-spotlight"></div>
     <canvas class="bg-particles" id="bg-particles"></canvas>
   </div>
 
@@ -59,7 +61,7 @@
       <div class="hero-cursor-light" id="hero-cursor-light" aria-hidden="true"></div>
       <div class="container hero-layout">
         <div class="hero-copy">
-          <h1 id="hero-heading" class="hero-title">
+          <h1 id="hero-heading" class="hero-title noir-heading noir-hero">
             <span class="title-accent">Selamat datang di</span>
             <span class="title-main">Portofolio Saya</span>
           </h1>
@@ -174,12 +176,12 @@
     <!-- 00:12 - 00:24 | TENTANG SAYA -->
     <section class="section about" id="tentang" aria-labelledby="about-heading">
       <div class="container">
-        <h2 id="about-heading" class="section-title glitch-title reveal">Tentang Saya</h2>
+        <h2 id="about-heading" class="section-title noir-heading glitch-title reveal">Tentang Saya</h2>
 
         <div class="about-trio">
           <div class="about-left reveal">
             <p class="about-greeting">Halo, saya</p>
-            <h3 class="about-name">Dwi<br />Raffikul<br />Rahman</h3>
+            <h3 class="about-name noir-heading">Dwi<br />Raffikul<br />Rahman</h3>
             <div class="about-left-actions">
               <a class="btn btn-primary" href="#kontak">
                 <span>Hubungi Saya</span>
@@ -279,7 +281,7 @@
         <!-- Visual Break Spotlight Panel (mengikuti ritme 2 kolom panel musik di referensi) -->
         <div class="spotlight-panel reveal">
           <div class="spotlight-copy">
-            <h3 class="spotlight-title">
+            <h3 class="spotlight-title noir-heading">
               <span>Proyek unggulan.</span>
               <span class="title-accent">SchoolSafe.</span>
             </h3>
@@ -323,7 +325,7 @@
     <!-- 00:24 - 00:38 | PORTOFOLIO -->
     <section class="section portfolio" id="portofolio" aria-labelledby="portfolio-heading">
       <div class="container">
-        <h2 id="portfolio-heading" class="section-title glitch-title reveal">Portofolio</h2>
+        <h2 id="portfolio-heading" class="section-title noir-heading glitch-title reveal">Portofolio</h2>
 
         <div class="tabs-shell reveal">
           <div class="tablist" role="tablist" aria-label="Kategori portofolio">
@@ -439,7 +441,7 @@
     <!-- 00:43 - akhir | KONTAK -->
     <section class="section contact" id="kontak" aria-labelledby="contact-heading">
       <div class="container">
-        <h2 id="contact-heading" class="section-title glitch-title reveal">Hubungi Saya</h2>
+        <h2 id="contact-heading" class="section-title noir-heading glitch-title reveal">Hubungi Saya</h2>
 
         <div class="contact-grid">
           <div class="contact-panel reveal">
@@ -588,7 +590,7 @@
 
       <div class="detail-grid">
         <div class="detail-info">
-          <h1 class="detail-title" id="detail-title"></h1>
+          <h1 class="detail-title noir-heading" id="detail-title"></h1>
           <p class="detail-summary" id="detail-summary"></p>
 
           <div class="detail-block">
