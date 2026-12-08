@@ -543,10 +543,11 @@
      4. INTERACTIVE LANYARD ID CARD (CONNECTED SVG STRAP + WEIGHTED PHYSICS)
      ========================================================= */
   const initLanyardCard = () => {
+    const heroEl = document.getElementById('beranda');
     const stage = document.getElementById('lanyard-stage');
     const unit = document.getElementById('lanyard-card-unit');
     const card = document.getElementById('id-card');
-    const lineShadow = document.getElementById('lanyard-line-shadow');
+    const lineEdge = document.getElementById('lanyard-line-edge');
     const lineMain = document.getElementById('lanyard-line-main');
     const lineStitch = document.getElementById('lanyard-line-stitch');
 
@@ -598,14 +599,16 @@
 
     const measureStage = (resetToRest = false) => {
       const stageRect = stage.getBoundingClientRect();
+      const heroRect = heroEl ? heroEl.getBoundingClientRect() : stageRect;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       const mobile = vw <= 760;
 
       metrics.unitHalfW = (unit.offsetWidth || card.offsetWidth || 228) / 2;
       metrics.anchorX = stageRect.width / 2;
-      // Anchor sits right at top of hero viewport (or top of stage on mobile)
-      metrics.anchorY = mobile ? -24 : Math.max(-180, -stageRect.top - 12);
+      // Scroll-independent top anchor pinned strictly above the hero stage
+      const stageOffsetInHero = Math.max(0, stageRect.top - heroRect.top);
+      metrics.anchorY = mobile ? -24 : -Math.min(180, stageOffsetInHero + 12);
 
       metrics.restX = metrics.anchorX;
       // Leave generous vertical room below the card for deep downward drag
@@ -613,7 +616,8 @@
 
       // Target drag distances: ~22-25% vh down, ~14-18% vw sideways
       metrics.maxDown = mobile ? clamp(vh * 0.18, 95, 160) : clamp(vh * 0.25, 155, 250);
-      metrics.maxUp = Math.min(metrics.restY + 24, 90);
+      // Never allow upward pull to invert above the top anchor
+      metrics.maxUp = Math.min(84, Math.max(18, metrics.restY - (metrics.anchorY + 48)));
       metrics.maxSide = mobile ? clamp(vw * 0.24, 80, 130) : clamp(vw * 0.16, 140, 245);
 
       if (resetToRest) {
@@ -638,11 +642,11 @@
     };
 
     const render = () => {
-      // Strap connects fixed top anchor -> top clasp ring of the card unit
+      // Strap strictly connects fixed top anchor -> top clasp ring (never below card)
       const claspX = state.x;
-      const claspY = state.y + 8;
+      const claspY = Math.max(metrics.anchorY + 12, state.y + 6);
 
-      setLine(lineShadow, metrics.anchorX + 3, metrics.anchorY, claspX + 3, claspY);
+      setLine(lineEdge, metrics.anchorX, metrics.anchorY, claspX, claspY);
       setLine(lineMain, metrics.anchorX, metrics.anchorY, claspX, claspY);
       setLine(lineStitch, metrics.anchorX, metrics.anchorY, claspX, claspY);
 
