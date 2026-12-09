@@ -4101,23 +4101,25 @@ html[data-theme="light"] #tentang .portrait-aura-stage .portrait-frame {
 
 #tentang .portrait-aura-base {
   position: absolute;
-  inset: 2px -6px -10px -6px;
-  border-radius: 30px;
+  inset: -52px -64px -64px -64px;
+  border-radius: 50%;
   background:
-    radial-gradient(ellipse 46% 62% at 6% 66%, rgba(56, 123, 255, 0.44), transparent 72%),
-    radial-gradient(ellipse 46% 62% at 94% 66%, rgba(56, 123, 255, 0.42), transparent 72%),
-    radial-gradient(ellipse 76% 42% at 50% 96%, rgba(139, 211, 255, 0.34), transparent 74%);
-  filter: blur(18px);
+    radial-gradient(ellipse 26% 36% at 27% 62%, rgba(56, 123, 255, 0.36), transparent 68%),
+    radial-gradient(ellipse 26% 34% at 73% 60%, rgba(56, 123, 255, 0.34), transparent 68%),
+    radial-gradient(ellipse 28% 20% at 36% 73%, rgba(118, 174, 255, 0.28), transparent 66%),
+    radial-gradient(ellipse 24% 18% at 64% 70%, rgba(139, 211, 255, 0.24), transparent 66%);
+  filter: blur(22px);
   opacity: var(--pa-aura-opacity);
 }
 
 html[data-theme="light"] #tentang .portrait-aura-base {
-  inset: 8px -2px -4px -2px;
+  inset: -44px -52px -54px -52px;
   background:
-    radial-gradient(ellipse 42% 56% at 6% 68%, rgba(45, 93, 159, 0.28), transparent 70%),
-    radial-gradient(ellipse 42% 56% at 94% 34%, rgba(236, 200, 142, 0.38), transparent 70%),
-    radial-gradient(ellipse 68% 36% at 50% 96%, rgba(59, 110, 165, 0.22), transparent 72%);
-  filter: blur(14px);
+    radial-gradient(ellipse 24% 32% at 28% 64%, rgba(45, 93, 159, 0.22), transparent 66%),
+    radial-gradient(ellipse 24% 32% at 72% 44%, rgba(236, 200, 142, 0.3), transparent 66%),
+    radial-gradient(ellipse 26% 18% at 38% 72%, rgba(59, 110, 165, 0.16), transparent 64%),
+    radial-gradient(ellipse 22% 16% at 64% 69%, rgba(92, 128, 168, 0.14), transparent 64%);
+  filter: blur(18px);
 }
 
 /* Rising vertical energy streams hugging left & right outside edges */
@@ -4403,7 +4405,8 @@ html[data-theme="light"] #tentang .portrait-aura-base {
   }
 
   #tentang .portrait-aura-base {
-    filter: blur(13px);
+    inset: -32px -36px -44px -36px;
+    filter: blur(15px);
   }
 }
 
@@ -4522,17 +4525,29 @@ html:not([data-theme="light"]) .id-card-front {
    ========================================================= */
 #tentang .portrait-smoke-canvas {
   position: absolute;
-  inset: -38px -52px -24px -52px;
-  width: calc(100% + 104px);
-  height: calc(100% + 62px);
+  inset: -84px -118px -92px -118px;
+  width: calc(100% + 236px);
+  height: calc(100% + 176px);
   pointer-events: none;
   z-index: 1;
+  -webkit-mask-image: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    #000 72%,
+    rgba(0, 0, 0, 0.55) 86%,
+    transparent 99%
+  );
+  mask-image: radial-gradient(
+    ellipse 50% 50% at 50% 50%,
+    #000 72%,
+    rgba(0, 0, 0, 0.55) 86%,
+    transparent 99%
+  );
 }
 
 @media (max-width: 760px) {
   #tentang .portrait-smoke-canvas {
-    inset: -26px -28px -18px -28px;
-    width: calc(100% + 56px);
-    height: calc(100% + 44px);
+    inset: -48px -56px -64px -56px;
+    width: calc(100% + 112px);
+    height: calc(100% + 112px);
   }
 }

@@ -3736,34 +3736,61 @@
 
     // --- Volumetric Cold Smoke Engine on #portrait-smoke-canvas ---
     const ctx = smokeCanvas ? smokeCanvas.getContext('2d') : null;
+    const frameEl = stage.querySelector('.portrait-frame');
     let sw = 0;
     let sh = 0;
+    let frameBox = { left: 100, right: 400, top: 80, bottom: 440, width: 300, height: 360 };
     let plumes = [];
     let embers = [];
     let smokeRaf = 0;
     let smokeRunning = false;
+    let smokeTime = 0;
 
     const isMobile = () => window.innerWidth <= 760;
+
+    const smoothstep01 = (edge0, edge1, value) => {
+      if (edge1 === edge0) return value < edge0 ? 0 : 1;
+      const t = Math.max(0, Math.min(1, (value - edge0) / (edge1 - edge0)));
+      return t * t * (3 - 2 * t);
+    };
+
+    const getCanvasSafeFade = (x, y, margin) => {
+      const safeMargin = Math.max(18, margin);
+      const fadeLeft = smoothstep01(4, safeMargin, x);
+      const fadeRight = smoothstep01(4, safeMargin, sw - x);
+      const fadeTop = smoothstep01(4, safeMargin, y);
+      const fadeBottom = smoothstep01(4, safeMargin, sh - y);
+      return fadeLeft * fadeRight * fadeTop * fadeBottom;
+    };
 
     const createPlume = (side, index, preseed = false) => {
       // side: -1 (left edge) or +1 (right edge)
       const mobile = isMobile();
-      const padX = mobile ? 28 : 52;
-      const padBottom = mobile ? 18 : 24;
-      const frameLeft = padX;
-      const frameRight = sw - padX;
-      const frameBottom = sh - padBottom;
-      const frameH = Math.max(200, sh - padBottom - (mobile ? 26 : 38));
+      const frameLeft = frameBox.left;
+      const frameRight = frameBox.right;
+      const frameBottom = frameBox.bottom;
+      const frameH = Math.max(200, frameBox.height);
+      const availPadX = Math.max(36, side < 0 ? frameLeft : sw - frameRight);
 
       const isThickBillow = index % 3 === 0;
       const isThinTendril = index % 3 === 2;
       const baseX =
         side < 0
-          ? frameLeft + (isThickBillow ? 6 : -4) - Math.random() * (mobile ? 12 : 22)
-          : frameRight + (isThickBillow ? -6 : 4) + Math.random() * (mobile ? 12 : 22);
-      const startY = frameBottom - Math.random() * (frameH * 0.24);
-      const maxLife = (isThickBillow ? 190 : isThinTendril ? 145 : 170) + Math.floor(Math.random() * 60);
+          ? frameLeft + (isThickBillow ? 8 : -2) - Math.random() * (mobile ? 10 : 18)
+          : frameRight + (isThickBillow ? -8 : 2) + Math.random() * (mobile ? 10 : 18);
+      const startY = frameBottom - Math.random() * (frameH * 0.28);
+      const maxLife = (isThickBillow ? 195 : isThinTendril ? 150 : 175) + Math.floor(Math.random() * 65);
       const life = preseed ? Math.floor(Math.random() * maxLife) : 0;
+
+      // Varied horizontal reach per tendril so curls dissolve at organically different distances
+      const minReach = mobile ? 20 : 32;
+      const maxReach = Math.max(minReach + 10, Math.min(availPadX - 24, mobile ? 50 : 94));
+      const reachFactor = isThinTendril
+        ? 0.55 + Math.random() * 0.45
+        : isThickBillow
+        ? 0.36 + Math.random() * 0.36
+        : 0.44 + Math.random() * 0.44;
+      const fadeReachX = minReach + (maxReach - minReach) * reachFactor;
 
       return {
         side,
@@ -3772,12 +3799,14 @@
         originX: baseX,
         originY: startY,
         frameH,
-        riseSpeed: (isThinTendril ? 1.25 : isThickBillow ? 0.8 : 1.02) + Math.random() * 0.35,
+        riseSpeed: (isThinTendril ? 1.2 : isThickBillow ? 0.78 : 0.98) + Math.random() * 0.34,
         curlFreq: 0.02 + Math.random() * 0.018,
-        curlAmp: (isThickBillow ? 14 : isThinTendril ? 18 : 12) + Math.random() * 8,
+        curlAmp: (isThickBillow ? 11 : isThinTendril ? 15 : 10) + Math.random() * 7,
         curlPhase: Math.random() * Math.PI * 2,
-        outwardDrift: side * ((isThickBillow ? 0.14 : 0.22) + Math.random() * 0.16),
-        baseRadius: (isThickBillow ? 26 : isThinTendril ? 12 : 19) * (mobile ? 0.8 : 1),
+        outwardDrift: side * ((isThickBillow ? 0.12 : 0.18) + Math.random() * 0.15),
+        fadeReachX,
+        fadeStartRatio: 0.38 + Math.random() * 0.18,
+        baseRadius: (isThickBillow ? 25 : isThinTendril ? 12 : 18) * (mobile ? 0.78 : 1),
         rot: (Math.random() - 0.5) * 0.7,
         vRot: side * (0.004 + Math.random() * 0.008),
         life,
@@ -3787,20 +3816,22 @@
 
     const createEmber = (preseed = false) => {
       const mobile = isMobile();
-      const padX = mobile ? 28 : 52;
       const side = Math.random() < 0.5 ? -1 : 1;
+      const spreadX = mobile ? 20 : 42;
       const x =
         side < 0
-          ? padX - Math.random() * (mobile ? 18 : 34)
-          : sw - padX + Math.random() * (mobile ? 18 : 34);
+          ? frameBox.left - Math.random() * spreadX
+          : frameBox.right + Math.random() * spreadX;
       const maxLife = 95 + Math.floor(Math.random() * 65);
       return {
         side,
         x,
-        y: preseed ? sh * (0.18 + Math.random() * 0.76) : sh - 18 - Math.random() * 70,
-        vx: side * (0.08 + Math.random() * 0.16),
-        vy: -(0.75 + Math.random() * 0.85),
-        size: 1.2 + Math.random() * 1.5,
+        y: preseed
+          ? frameBox.top + Math.random() * (frameBox.height * 0.92)
+          : frameBox.bottom - 12 - Math.random() * 64,
+        vx: side * (0.07 + Math.random() * 0.14),
+        vy: -(0.72 + Math.random() * 0.82),
+        size: 1.2 + Math.random() * 1.4,
         phase: Math.random() * Math.PI * 2,
         life: preseed ? Math.floor(Math.random() * maxLife) : 0,
         maxLife
@@ -3824,38 +3855,96 @@
       if (!ctx || sw <= 0 || sh <= 0) return;
       const isLight = document.documentElement.dataset.theme === 'light';
       const mobile = isMobile();
-      const padX = mobile ? 28 : 52;
-      const padBottom = mobile ? 18 : 24;
 
       if (advance) {
+        smokeTime += 0.016;
         leftBoost += (targetLeftBoost - leftBoost) * 0.08;
         rightBoost += (targetRightBoost - rightBoost) * 0.08;
       }
 
       ctx.clearRect(0, 0, sw, sh);
 
-      // 1. Thick base vapor pooled at lower-left & lower-right corners behind the frame
+      // 1. Asymmetric, staggered base vapor pools near lower corners & broken bottom mist
+      // Every puff radius finishes well before canvas edges so no flat bottom or side cutoff forms
+      const fb = frameBox;
+      const s = mobile ? 0.72 : 1;
+      const avgBoost = (leftBoost + rightBoost) * 0.5;
+      const driftA = Math.sin(smokeTime * 0.65) * 4 * s;
+      const driftB = Math.cos(smokeTime * 0.52 + 1.1) * 3.5 * s;
       const pools = [
-        { x: padX + 8, y: sh - padBottom - 16, r: mobile ? 58 : 78, boost: leftBoost },
-        { x: sw - padX - 8, y: sh - padBottom - 16, r: mobile ? 58 : 78, boost: rightBoost },
-        { x: sw * 0.5, y: sh - padBottom + 4, r: mobile ? 66 : 86, boost: (leftBoost + rightBoost) * 0.5 }
+        // Dense lower-left corner anchor
+        {
+          x: fb.left + 12 * s + driftA * 0.6,
+          y: fb.bottom - 16 * s,
+          rx: 58 * s,
+          ry: 46 * s,
+          strength: 1.0,
+          boost: leftBoost
+        },
+        // Dense lower-right corner anchor (slightly higher & wider for organic asymmetry)
+        {
+          x: fb.right - 10 * s - driftB * 0.6,
+          y: fb.bottom - 20 * s,
+          rx: 62 * s,
+          ry: 42 * s,
+          strength: 0.96,
+          boost: rightBoost
+        },
+        // Mid-left trailing mist tongue (reaches slightly lower than center)
+        {
+          x: fb.left + fb.width * 0.27 + driftB * 0.8,
+          y: fb.bottom - 6 * s,
+          rx: 46 * s,
+          ry: 32 * s,
+          strength: 0.72,
+          boost: leftBoost * 0.7
+        },
+        // Center-right recessed mist (higher than left tongue so bottom never forms a straight line)
+        {
+          x: fb.left + fb.width * 0.68 - driftA * 0.7,
+          y: fb.bottom - 18 * s,
+          rx: 50 * s,
+          ry: 28 * s,
+          strength: 0.68,
+          boost: rightBoost * 0.7
+        },
+        // Soft low wisp near center-left
+        {
+          x: fb.left + fb.width * 0.46 + driftA * 0.9,
+          y: fb.bottom - 2 * s,
+          rx: 36 * s,
+          ry: 24 * s,
+          strength: 0.52,
+          boost: avgBoost * 0.6
+        }
       ];
 
       for (const pool of pools) {
-        const g = ctx.createRadialGradient(pool.x, pool.y, 4, pool.x, pool.y, pool.r);
+        const safeFade = getCanvasSafeFade(pool.x, pool.y, Math.max(pool.rx, pool.ry) * 0.95);
+        if (safeFade <= 0.01) continue;
+        const scaleY = pool.ry / pool.rx;
+        ctx.save();
+        ctx.translate(pool.x, pool.y);
+        ctx.scale(1, scaleY);
+        const g = ctx.createRadialGradient(0, 0, 3, 0, 0, pool.rx);
         if (isLight) {
-          g.addColorStop(0, `rgba(92, 114, 138, ${(0.34 + pool.boost * 0.14).toFixed(3)})`);
-          g.addColorStop(0.55, `rgba(130, 154, 178, ${(0.18 + pool.boost * 0.08).toFixed(3)})`);
-          g.addColorStop(1, 'rgba(130, 154, 178, 0)');
+          const a0 = (0.31 + pool.boost * 0.13) * pool.strength * safeFade;
+          g.addColorStop(0, `rgba(92, 114, 138, ${a0.toFixed(3)})`);
+          g.addColorStop(0.52, `rgba(130, 154, 178, ${(a0 * 0.48).toFixed(3)})`);
+          g.addColorStop(0.84, `rgba(148, 170, 192, ${(a0 * 0.12).toFixed(3)})`);
+          g.addColorStop(1, 'rgba(148, 170, 192, 0)');
         } else {
-          g.addColorStop(0, `rgba(14, 34, 68, ${(0.72 + pool.boost * 0.18).toFixed(3)})`);
-          g.addColorStop(0.5, `rgba(42, 102, 210, ${(0.3 + pool.boost * 0.14).toFixed(3)})`);
+          const a0 = (0.64 + pool.boost * 0.16) * pool.strength * safeFade;
+          g.addColorStop(0, `rgba(14, 34, 68, ${a0.toFixed(3)})`);
+          g.addColorStop(0.46, `rgba(42, 102, 210, ${(a0 * 0.42).toFixed(3)})`);
+          g.addColorStop(0.8, `rgba(20, 56, 128, ${(a0 * 0.12).toFixed(3)})`);
           g.addColorStop(1, 'rgba(10, 22, 46, 0)');
         }
         ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.arc(pool.x, pool.y, pool.r, 0, Math.PI * 2);
+        ctx.arc(0, 0, pool.rx, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
       }
 
       // 2. Asymmetric rolling cold-smoke plumes & tapered upper tendrils on both sides
@@ -3871,23 +3960,41 @@
         }
 
         const t = p.life / p.maxLife;
-        // Fade in quickly from bottom pool, stay vivid along mid-sides, dissolve near top
+        // Fade in smoothly from bottom pool, stay vivid along mid-sides, dissolve near top
         const alphaEnv =
           t < 0.16
             ? t / 0.16
-            : t > 0.72
-            ? Math.max(0, 1 - (t - 0.72) / 0.28)
+            : t > 0.66
+            ? Math.max(0, 1 - (t - 0.66) / 0.34)
             : 1;
 
         const riseDist = p.life * p.riseSpeed;
         const y = p.originY - riseDist;
-        const curl = Math.sin(p.life * p.curlFreq + p.curlPhase) * p.curlAmp * (0.45 + t * 0.75);
-        const x = p.originX + curl + p.outwardDrift * p.life * 0.32;
+        const curl = Math.sin(p.life * p.curlFreq + p.curlPhase) * p.curlAmp * (0.45 + t * 0.72);
+        const x = p.originX + curl + p.outwardDrift * p.life * 0.3;
 
-        // Billow expands slightly near shoulders then stretches into a slender upper wisp
-        const rx = p.baseRadius * (t < 0.45 ? 0.78 + t * 0.75 : Math.max(0.32, 1.12 - (t - 0.45) * 1.15));
-        const ry = p.baseRadius * (p.isThinTendril ? 1.85 + t * 0.75 : 1.35 + t * 0.6);
+        // Billow expands near shoulders then tapers into a slender upper wisp
+        let rx = p.baseRadius * (t < 0.45 ? 0.78 + t * 0.72 : Math.max(0.28, 1.1 - (t - 0.45) * 1.18));
+        const ry = p.baseRadius * (p.isThinTendril ? 1.82 + t * 0.72 : 1.32 + t * 0.56);
         const rot = p.rot + p.vRot * p.life + Math.cos(p.life * p.curlFreq + p.curlPhase) * 0.22;
+
+        // Spatial distance fade: each plume dissolves at its own unique distance before canvas bounds
+        const outwardDist = p.side < 0 ? fb.left - x : x - fb.right;
+        const availPadX = p.side < 0 ? fb.left : sw - fb.right;
+        const hardReachCap = Math.max(24, availPadX - Math.max(rx, ry * 0.65) - 14);
+        const reachLimit = Math.min(hardReachCap, p.fadeReachX * (1 + sideBoost * 0.2));
+        const radialFadeX =
+          outwardDist <= 0
+            ? 1
+            : 1 - smoothstep01(reachLimit * p.fadeStartRatio, reachLimit, outwardDist);
+
+        // Secondary canvas border guard so neither smoke fill nor rim stroke ever clips against edges
+        const safeFade = getCanvasSafeFade(x, y, Math.max(rx, ry) + 12);
+        const finalAlpha = alphaEnv * radialFadeX * safeFade;
+        if (finalAlpha <= 0.008) continue;
+
+        // Taper tendril width gently as it dissolves outward
+        rx *= 0.68 + 0.32 * radialFadeX;
 
         ctx.save();
         ctx.translate(x, y);
@@ -3896,14 +4003,16 @@
         // Dark/mist volumetric smoke body (distinct silhouette even in still frame)
         const bodyGrad = ctx.createRadialGradient(0, 0, rx * 0.12, 0, 0, Math.max(rx, ry));
         if (isLight) {
-          const coreA = (0.34 + sideBoost * 0.14) * alphaEnv;
+          const coreA = (0.34 + sideBoost * 0.14) * finalAlpha;
           bodyGrad.addColorStop(0, `rgba(98, 120, 144, ${coreA.toFixed(3)})`);
-          bodyGrad.addColorStop(0.55, `rgba(148, 170, 192, ${(coreA * 0.62).toFixed(3)})`);
+          bodyGrad.addColorStop(0.52, `rgba(148, 170, 192, ${(coreA * 0.58).toFixed(3)})`);
+          bodyGrad.addColorStop(0.84, `rgba(176, 194, 212, ${(coreA * 0.16).toFixed(3)})`);
           bodyGrad.addColorStop(1, 'rgba(180, 198, 214, 0)');
         } else {
-          const coreA = (0.64 + sideBoost * 0.18) * alphaEnv;
+          const coreA = (0.62 + sideBoost * 0.18) * finalAlpha;
           bodyGrad.addColorStop(0, `rgba(9, 20, 42, ${coreA.toFixed(3)})`);
-          bodyGrad.addColorStop(0.52, `rgba(28, 72, 152, ${(coreA * 0.65).toFixed(3)})`);
+          bodyGrad.addColorStop(0.48, `rgba(28, 72, 152, ${(coreA * 0.6).toFixed(3)})`);
+          bodyGrad.addColorStop(0.82, `rgba(18, 48, 108, ${(coreA * 0.16).toFixed(3)})`);
           bodyGrad.addColorStop(1, 'rgba(16, 44, 96, 0)');
         }
 
@@ -3913,11 +4022,11 @@
         ctx.fill();
 
         // Crisp rim-lit crescent edge along the outer curl so smoke folds read sharply
-        const rimAlpha = (isLight ? 0.56 : 0.48) * alphaEnv * (1 + sideBoost * 0.55);
+        const rimAlpha = (isLight ? 0.54 : 0.46) * finalAlpha * (1 + sideBoost * 0.5);
         ctx.strokeStyle = isLight
-          ? `rgba(255, 250, 240, ${Math.min(0.88, rimAlpha).toFixed(3)})`
-          : `rgba(156, 218, 255, ${Math.min(0.85, rimAlpha).toFixed(3)})`;
-        ctx.lineWidth = p.isThinTendril ? 1.15 : 1.55;
+          ? `rgba(255, 250, 240, ${Math.min(0.85, rimAlpha).toFixed(3)})`
+          : `rgba(156, 218, 255, ${Math.min(0.82, rimAlpha).toFixed(3)})`;
+        ctx.lineWidth = p.isThinTendril ? 1.1 : 1.5;
         ctx.lineCap = 'round';
         ctx.beginPath();
         const startAng = p.side < 0 ? Math.PI * 0.68 : -Math.PI * 0.32;
@@ -3937,13 +4046,18 @@
           e.phase += 0.06;
           e.x += e.vx + Math.sin(e.phase) * 0.25;
           e.y += e.vy * (1 + sideBoost * 0.35);
-          if (e.life >= e.maxLife || e.y < 8) {
+          if (e.life >= e.maxLife || e.y < 14) {
             embers[i] = createEmber(false);
             continue;
           }
         }
         const progress = e.life / e.maxLife;
-        const a = (progress < 0.2 ? progress / 0.2 : 1 - (progress - 0.2) / 0.8) * (0.65 + sideBoost * 0.3);
+        const safeFade = getCanvasSafeFade(e.x, e.y, 24);
+        const a =
+          (progress < 0.2 ? progress / 0.2 : 1 - (progress - 0.2) / 0.8) *
+          (0.65 + sideBoost * 0.3) *
+          safeFade;
+        if (a <= 0.01) continue;
         ctx.save();
         ctx.globalAlpha = Math.max(0, Math.min(1, a));
         ctx.fillStyle = isLight ? '#fff8eb' : '#d8f0ff';
@@ -3956,11 +4070,20 @@
 
     const resizeSmoke = () => {
       if (!smokeCanvas || !ctx) return;
-      const rect = smokeCanvas.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
+      const cRect = smokeCanvas.getBoundingClientRect();
+      if (cRect.width <= 0 || cRect.height <= 0) return;
+      const fRect = frameEl ? frameEl.getBoundingClientRect() : stage.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      sw = rect.width;
-      sh = rect.height;
+      sw = cRect.width;
+      sh = cRect.height;
+      frameBox = {
+        left: fRect.left - cRect.left,
+        right: fRect.right - cRect.left,
+        top: fRect.top - cRect.top,
+        bottom: fRect.bottom - cRect.top,
+        width: fRect.width,
+        height: fRect.height
+      };
       smokeCanvas.width = Math.floor(sw * dpr);
       smokeCanvas.height = Math.floor(sh * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
