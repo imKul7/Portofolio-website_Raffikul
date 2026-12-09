@@ -191,13 +191,20 @@
 
   const resolveProjectMedia = async (project) => {
     if (!project) return [];
-    if (Array.isArray(project.staticImages) && project.staticImages.length) {
-      return project.staticImages;
-    }
-    if (!project.mediaDir) return [];
-    const results = await Promise.all(
-      MEDIA_SLOTS.map(async (slot) => {
-        const src = await resolveSlot(project.mediaDir, slot);
+    const baseImages = Array.isArray(project.staticImages)
+      ? [...project.staticImages]
+      : [];
+    const dir = project.mediaDir || project.videoDir;
+    if (!dir) return baseImages;
+
+    // If project already has a static cover, probe extra gallery slots 01..06; otherwise probe cover + 01..06
+    const slotsToProbe = baseImages.length
+      ? MEDIA_SLOTS.filter((s) => s !== 'cover')
+      : MEDIA_SLOTS;
+
+    const folderResults = await Promise.all(
+      slotsToProbe.map(async (slot) => {
+        const src = await resolveSlot(dir, slot);
         if (!src) return null;
         const label =
           slot === 'cover'
@@ -206,7 +213,7 @@
         return { src, label, slot };
       })
     );
-    return results.filter(Boolean);
+    return [...baseImages, ...folderResults.filter(Boolean)];
   };
 
   /* =========================================================
@@ -416,6 +423,10 @@
   const triggerHeroReady = () => {
     heroReadyListeners.forEach((fn) => fn());
   };
+
+  let navigateToSection = () => {};
+  let prepareProjectContactDraft = () => {};
+  let mountBmcSimulation = () => {};
 
   /* =========================================================
      1. PRELOADER (00:00 - 00:04)
@@ -1451,14 +1462,69 @@
       }
     });
 
+    const frontFace = document.getElementById('id-card-front');
+    const backFace = document.getElementById('id-card-back');
+    const flipToBackBtn = document.getElementById('id-flip-to-back');
+    const flipToFrontBtn = document.getElementById('id-flip-to-front');
+    const backPortfolioLink = document.getElementById('id-back-portfolio-link');
+
+    let isFlipped = false;
+    let dragDistance = 0;
+    let suppressClickUntil = 0;
+
+    const setCardFlipped = (flipped, { moveFocus = true } = {}) => {
+      isFlipped = Boolean(flipped);
+      card.classList.toggle('is-flipped', isFlipped);
+
+      if (frontFace) {
+        frontFace.inert = isFlipped;
+        frontFace.setAttribute('aria-hidden', String(isFlipped));
+      }
+      if (backFace) {
+        backFace.inert = !isFlipped;
+        backFace.setAttribute('aria-hidden', String(!isFlipped));
+      }
+
+      if (moveFocus) {
+        const focusTarget = isFlipped ? backPortfolioLink || flipToFrontBtn : flipToBackBtn;
+        focusTarget?.focus({ preventScroll: true });
+      }
+    };
+
+    // Suppress accidental click when releasing a long drag over a button/link
+    card.addEventListener(
+      'click',
+      (event) => {
+        if (performance.now() < suppressClickUntil) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      },
+      true
+    );
+
+    flipToBackBtn?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      setCardFlipped(true, { moveFocus: true });
+    });
+
+    flipToFrontBtn?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      setCardFlipped(false, { moveFocus: true });
+    });
+
     card.addEventListener('pointerdown', (event) => {
       if (event.button !== 0 && event.pointerType === 'mouse') return;
+      // Let interactive buttons & links on the card receive normal clicks/taps
+      if (event.target.closest('button, a')) return;
+
       const stageRect = stage.getBoundingClientRect();
       const pointerX = event.clientX - stageRect.left;
       const pointerY = event.clientY - stageRect.top;
 
       state.dragging = true;
       state.pointerId = event.pointerId;
+      dragDistance = 0;
       // Preserve exact grab point so card never jumps to center
       state.grabOffsetX = pointerX - state.x;
       state.grabOffsetY = pointerY - state.y;
@@ -1481,6 +1547,10 @@
 
     card.addEventListener('pointermove', (event) => {
       if (!state.dragging || event.pointerId !== state.pointerId) return;
+      dragDistance += Math.hypot(
+        event.clientX - state.lastClientX,
+        event.clientY - state.lastClientY
+      );
       const stageRect = stage.getBoundingClientRect();
       const pointerX = event.clientX - stageRect.left;
       const pointerY = event.clientY - stageRect.top;
@@ -1516,6 +1586,9 @@
       }
       state.dragging = false;
       card.classList.remove('is-dragging');
+      if (dragDistance > 8) {
+        suppressClickUntil = performance.now() + 240;
+      }
       if (card.releasePointerCapture && state.pointerId !== null) {
         try {
           card.releasePointerCapture(state.pointerId);
@@ -1930,6 +2003,8 @@
     document.getElementById('back-to-top')?.addEventListener('click', () => {
       scrollToSection('beranda', { smooth: true, updateHash: true });
     });
+
+    navigateToSection = scrollToSection;
   };
 
   /* =========================================================
@@ -2127,19 +2202,38 @@
     }
 
     if (detailActions) {
-      if (data.actions && data.actions.length) {
-        detailActions.innerHTML = data.actions
-          .map(
-            (act) =>
-              `<a class="btn ${act.primary ? 'btn-primary' : 'btn-secondary'}" href="${act.href}" target="_blank" rel="noopener noreferrer">${act.label}</a>`
-          )
-          .join('');
-        detailActions.hidden = false;
+      const hasExternal = Array.isArray(data.actions) && data.actions.length > 0;
+      const parts = [];
+
+      if (hasExternal) {
+        const primaryAct = data.actions.find((a) => a.primary);
+        const secondaryActs = data.actions.filter((a) => !a.primary);
+
+        if (primaryAct) {
+          parts.push(
+            `<a class="btn btn-primary" href="${primaryAct.href}" target="_blank" rel="noopener noreferrer">${primaryAct.label}</a>`
+          );
+        }
+        parts.push(
+          `<button type="button" class="btn btn-secondary" data-discuss-project="${data.id}">Bahas proyek ini</button>`
+        );
+        secondaryActs.forEach((act) => {
+          parts.push(
+            `<a class="btn btn-ghost" href="${act.href}" target="_blank" rel="noopener noreferrer">${act.label}</a>`
+          );
+        });
       } else {
-        detailActions.innerHTML = '';
-        detailActions.hidden = true;
+        parts.push(
+          `<button type="button" class="btn btn-primary" data-discuss-project="${data.id}">Bahas proyek ini</button>`
+        );
       }
+
+      detailActions.innerHTML = parts.join('');
+      detailActions.hidden = false;
     }
+
+    // Mount BMC QualityHub document search simulation only on BMC QualityHub
+    mountBmcSimulation(key === 'bmc-qualityhub');
 
     // Hide visual area cleanly until this project's images resolve (prevents stale previous images)
     if (detailVisual) detailVisual.hidden = true;
@@ -2203,27 +2297,208 @@
     });
   };
 
-  const closeProjectDetail = ({ updateHash = true } = {}) => {
+  const closeProjectDetail = ({
+    updateHash = true,
+    restoreScroll = true,
+    restoreFocus = true
+  } = {}) => {
     if (!detailView || detailView.hidden) return;
     if (lightbox?.open) lightbox.close();
     detailRenderSeq += 1;
     detailView.hidden = true;
     document.body.classList.remove('detail-open');
+    mountBmcSimulation(false);
 
     if (updateHash && window.location.hash.startsWith('#proyek/')) {
       history.replaceState(null, '', '#portofolio');
     }
 
-    activateTab(returnState.tab || 'proyek');
-    window.scrollTo({ top: returnState.scrollY || 0, behavior: 'auto' });
+    if (restoreScroll) {
+      activateTab(returnState.tab || 'proyek');
+      window.scrollTo({ top: returnState.scrollY || 0, behavior: 'auto' });
+    }
 
-    if (returnState.triggerEl && typeof returnState.triggerEl.focus === 'function') {
+    if (
+      restoreFocus &&
+      returnState.triggerEl &&
+      typeof returnState.triggerEl.focus === 'function'
+    ) {
       returnState.triggerEl.focus({ preventScroll: true });
     }
   };
 
+  /* =========================================================
+     8B. BMC QUALITYHUB DOCUMENT SEARCH SIMULATION (LOCAL DATA)
+     ========================================================= */
+  const initBmcSearchSimulation = () => {
+    const block = document.getElementById('bmc-sim-block');
+    const searchInput = document.getElementById('bmc-sim-search');
+    const countEl = document.getElementById('bmc-sim-count');
+    const listEl = document.getElementById('bmc-sim-list');
+    const emptyEl = document.getElementById('bmc-sim-empty');
+    const clearBtn = document.getElementById('bmc-sim-clear');
+    const previewEl = document.getElementById('bmc-sim-preview');
+    const backBtn = document.getElementById('bmc-sim-back');
+    const previewName = document.getElementById('bmc-sim-preview-name');
+    const previewCat = document.getElementById('bmc-sim-preview-cat');
+    const previewSummary = document.getElementById('bmc-sim-preview-summary');
+
+    if (!block || !searchInput || !listEl) return;
+
+    const BMC_SAMPLE_DOCS = [
+      {
+        id: 'inspeksi-harian',
+        name: 'Laporan Inspeksi Harian',
+        category: 'Inspeksi',
+        summary:
+          'Catatan pemeriksaan kualitas harian pada lini produksi beserta status tindak lanjut.'
+      },
+      {
+        id: 'checklist-akhir',
+        name: 'Checklist Inspeksi Akhir',
+        category: 'Inspeksi',
+        summary:
+          'Daftar periksa tahap akhir untuk memastikan kelengkapan komponen dan standar mutu sebelum pengiriman.'
+      },
+      {
+        id: 'panduan-arsip',
+        name: 'Panduan Pengarsipan Dokumen',
+        category: 'Panduan',
+        summary:
+          'Acuan penamaan berkas, klasifikasi kategori, dan alur penyimpanan dokumen digital perusahaan.'
+      },
+      {
+        id: 'form-penerimaan',
+        name: 'Formulir Penerimaan Barang',
+        category: 'Formulir',
+        summary:
+          'Lembar pencatatan barang masuk dari pemasok lengkap dengan jumlah, kondisi fisik, dan tanggal terima.'
+      },
+      {
+        id: 'rekap-bulanan',
+        name: 'Rekap Pemeriksaan Bulanan',
+        category: 'Rekap',
+        summary:
+          'Ringkasan hasil inspeksi selama satu bulan sebagai bahan evaluasi tim mutu dan manajemen.'
+      }
+    ];
+
+    let selectedDocId = null;
+
+    const getFilteredDocs = (rawQuery) => {
+      const q = rawQuery.trim().toLowerCase();
+      if (!q) return BMC_SAMPLE_DOCS;
+      return BMC_SAMPLE_DOCS.filter(
+        (doc) =>
+          doc.name.toLowerCase().includes(q) ||
+          doc.category.toLowerCase().includes(q)
+      );
+    };
+
+    const renderSimulation = () => {
+      const filtered = getFilteredDocs(searchInput.value);
+
+      if (countEl) {
+        countEl.textContent = `Menampilkan ${filtered.length} dari ${BMC_SAMPLE_DOCS.length} dokumen`;
+      }
+
+      // Close stale summary if previously selected document was filtered out
+      if (selectedDocId && !filtered.some((doc) => doc.id === selectedDocId)) {
+        selectedDocId = null;
+      }
+
+      if (selectedDocId) {
+        const doc = filtered.find((d) => d.id === selectedDocId);
+        if (doc && previewEl) {
+          if (previewName) previewName.textContent = doc.name;
+          if (previewCat) previewCat.textContent = doc.category;
+          if (previewSummary) previewSummary.textContent = doc.summary;
+          previewEl.hidden = false;
+          listEl.hidden = true;
+          if (emptyEl) emptyEl.hidden = true;
+          return;
+        }
+      }
+
+      if (previewEl) previewEl.hidden = true;
+
+      if (!filtered.length) {
+        listEl.innerHTML = '';
+        listEl.hidden = true;
+        if (emptyEl) emptyEl.hidden = false;
+        return;
+      }
+
+      if (emptyEl) emptyEl.hidden = true;
+      listEl.hidden = false;
+      listEl.innerHTML = '';
+
+      filtered.forEach((doc) => {
+        const li = document.createElement('li');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bmc-sim-item-btn';
+        btn.innerHTML =
+          `<span class="bmc-sim-name">${doc.name}</span>` +
+          `<span class="bmc-sim-cat">${doc.category}</span>`;
+        btn.addEventListener('click', () => {
+          selectedDocId = doc.id;
+          renderSimulation();
+          backBtn?.focus({ preventScroll: true });
+        });
+        li.appendChild(btn);
+        listEl.appendChild(li);
+      });
+    };
+
+    searchInput.addEventListener('input', renderSimulation);
+
+    backBtn?.addEventListener('click', () => {
+      selectedDocId = null;
+      renderSimulation();
+      searchInput.focus({ preventScroll: true });
+    });
+
+    clearBtn?.addEventListener('click', () => {
+      searchInput.value = '';
+      selectedDocId = null;
+      renderSimulation();
+      searchInput.focus({ preventScroll: true });
+    });
+
+    mountBmcSimulation = (active) => {
+      searchInput.value = '';
+      selectedDocId = null;
+      if (active) {
+        block.hidden = false;
+        renderSimulation();
+      } else {
+        block.hidden = true;
+        if (previewEl) previewEl.hidden = true;
+        if (emptyEl) emptyEl.hidden = true;
+        listEl.innerHTML = '';
+      }
+    };
+  };
+
   const initProjectDetail = () => {
     document.addEventListener('click', (event) => {
+      const discussBtn = event.target.closest('[data-discuss-project]');
+      if (discussBtn) {
+        const project = projectById[discussBtn.dataset.discussProject];
+        if (!project) return;
+        // Close detail without jumping back to Portfolio, then navigate to Contact
+        closeProjectDetail({
+          updateHash: false,
+          restoreScroll: false,
+          restoreFocus: false
+        });
+        prepareProjectContactDraft(project);
+        navigateToSection('kontak', { smooth: true, updateHash: true });
+        document.getElementById('contact-message')?.focus({ preventScroll: true });
+        return;
+      }
+
       const btn = event.target.closest('[data-open-project]');
       if (!btn) return;
       const key = btn.dataset.openProject;
@@ -2265,7 +2540,12 @@
         const key = hash.replace('#proyek/', '');
         openProjectDetail(key, { pushHash: false });
       } else if (detailView && !detailView.hidden) {
-        closeProjectDetail({ updateHash: false });
+        const goingToCatalog = !hash || hash === '#portofolio';
+        closeProjectDetail({
+          updateHash: false,
+          restoreScroll: goingToCatalog,
+          restoreFocus: goingToCatalog
+        });
       }
     });
 
@@ -2284,9 +2564,43 @@
     const form = document.getElementById('contact-form');
     const feedback = document.getElementById('form-feedback');
     const emailBtn = document.getElementById('send-email-btn');
+    const messageEl = document.getElementById('contact-message');
     if (!form) return;
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    let lastAutoDraft = null;
+    let userEditedMessage = false;
+
+    messageEl?.addEventListener('input', () => {
+      const val = messageEl.value;
+      if (!val.trim()) {
+        userEditedMessage = false;
+        lastAutoDraft = null;
+      } else if (val !== lastAutoDraft) {
+        userEditedMessage = true;
+      }
+    });
+
+    prepareProjectContactDraft = (project) => {
+      if (!messageEl || !project) return;
+      const draft = `Halo Dwi, saya tertarik dengan ${project.title} dan ingin berdiskusi lebih lanjut.`;
+      const currentVal = messageEl.value;
+      const canAutofill =
+        !currentVal.trim() || (!userEditedMessage && currentVal === lastAutoDraft);
+
+      if (canAutofill) {
+        messageEl.value = draft;
+        lastAutoDraft = draft;
+        userEditedMessage = false;
+        if (feedback) {
+          feedback.classList.remove('is-error');
+          feedback.textContent = `Draf pesan untuk ${project.title} siap — Anda bisa mengeditnya lalu pilih WhatsApp atau Email.`;
+        }
+      } else if (feedback) {
+        feedback.classList.remove('is-error');
+        feedback.textContent = 'Pesan yang sudah Anda tulis tetap dipertahankan.';
+      }
+    };
 
     const validateForm = ({ requireEmail = false } = {}) => {
       const name = form.elements.name.value.trim();
@@ -2362,6 +2676,7 @@
   initTypingRole();
   initNavigationAndReveal();
   initTabs();
+  initBmcSearchSimulation();
   initProjectDetail();
   initContactForm();
   initPreloader();

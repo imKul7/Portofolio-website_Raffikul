@@ -120,45 +120,86 @@
             </div>
 
             <div class="id-card" id="id-card" tabindex="0" role="group" aria-label="Kartu identitas Dwi Raffikul Rahman. Tarik ke bawah atau ke samping untuk mengayunkan kartu.">
-              <div class="id-card-sheen" aria-hidden="true"></div>
-              <div class="id-card-slot" aria-hidden="true"></div>
+              <div class="id-card-flipper" id="id-card-flipper">
+                <!-- Sisi Depan -->
+                <div class="id-card-face id-card-front" id="id-card-front">
+                  <div class="id-card-sheen" aria-hidden="true"></div>
+                  <div class="id-card-slot" aria-hidden="true"></div>
 
-              <div class="id-card-top">
-                <div class="id-card-org">
-                  <span class="id-monogram">DR</span>
-                  <span>ESA UNGGUL • IF</span>
+                  <div class="id-card-top">
+                    <div class="id-card-org">
+                      <span class="id-monogram">DR</span>
+                      <span>ESA UNGGUL • IF</span>
+                    </div>
+                    <span class="id-year">2026</span>
+                  </div>
+
+                  <div class="id-card-header-type" aria-hidden="true">
+                    <span class="id-sub-role">JUNIOR WEB</span>
+                    <strong class="id-big-role">DEVELOPER</strong>
+                  </div>
+
+                  <div class="id-card-body">
+                    <div class="id-photo-frame">
+                      <img
+                        src="assets/foto-dwi.jpg"
+                        alt="Foto Dwi Raffikul Rahman"
+                        width="400"
+                        height="500"
+                        loading="eager"
+                        decoding="async"
+                        draggable="false"
+                      />
+                    </div>
+                    <span class="id-vertical-tag" aria-hidden="true">TEKNIK INFORMATIKA</span>
+                  </div>
+
+                  <div class="id-card-nameplate">
+                    <strong>DWI RAFFIKUL RAHMAN</strong>
+                    <span>Web Application Builder</span>
+                  </div>
+
+                  <div class="id-card-footer">
+                    <span class="id-portfolio-mark">PORTFOLIO</span>
+                    <button type="button" class="id-flip-btn" id="id-flip-to-back">
+                      <span>Balik kartu</span>
+                      <span aria-hidden="true">↻</span>
+                    </button>
+                  </div>
                 </div>
-                <span class="id-year">2026</span>
-              </div>
 
-              <div class="id-card-header-type" aria-hidden="true">
-                <span class="id-sub-role">JUNIOR WEB</span>
-                <strong class="id-big-role">DEVELOPER</strong>
-              </div>
+                <!-- Sisi Belakang -->
+                <div class="id-card-face id-card-back" id="id-card-back" aria-hidden="true" inert>
+                  <div class="id-card-slot" aria-hidden="true"></div>
 
-              <div class="id-card-body">
-                <div class="id-photo-frame">
-                  <img
-                    src="assets/foto-dwi.jpg"
-                    alt="Foto Dwi Raffikul Rahman"
-                    width="400"
-                    height="500"
-                    loading="eager"
-                    decoding="async"
-                    draggable="false"
-                  />
+                  <div class="id-back-top">
+                    <div class="id-card-org">
+                      <span class="id-monogram">DR</span>
+                      <span>IDENTITAS</span>
+                    </div>
+                    <span class="id-year">2026</span>
+                  </div>
+
+                  <div class="id-back-content">
+                    <strong class="id-back-name">Dwi Raffikul Rahman</strong>
+                    <span class="id-back-role">Junior Web Developer</span>
+                    <span class="id-back-focus">Fokus: Laravel &amp; PHP</span>
+                    <p class="id-back-bio">
+                      Saya membangun aplikasi pengelolaan dokumen dan kegiatan warga.
+                    </p>
+                  </div>
+
+                  <div class="id-back-actions">
+                    <a class="id-back-cta" id="id-back-portfolio-link" href="#portofolio">
+                      <span>Lihat karya saya</span>
+                      <span aria-hidden="true">→</span>
+                    </a>
+                    <button type="button" class="id-flip-btn id-flip-btn-back" id="id-flip-to-front">
+                      <span aria-hidden="true">↺</span>
+                      <span>Kembali ke depan</span>
+                    </button>
+                  </div>
                 </div>
-                <span class="id-vertical-tag" aria-hidden="true">TEKNIK INFORMATIKA</span>
-              </div>
-
-              <div class="id-card-nameplate">
-                <strong>DWI RAFFIKUL RAHMAN</strong>
-                <span>Web Application Builder</span>
-              </div>
-
-              <div class="id-card-footer">
-                <span class="id-portfolio-mark">PORTFOLIO</span>
-                <span class="id-card-hint">Tarik &amp; lepas</span>
               </div>
             </div>
           </div>
@@ -515,6 +556,42 @@
           <div class="detail-block" id="detail-flow-block">
             <h2 class="detail-subhead">Alur Penggunaan</h2>
             <p class="detail-summary" id="detail-flow"></p>
+          </div>
+
+          <!-- Simulasi Pencarian Dokumen (Khusus BMC QualityHub) -->
+          <div class="detail-block bmc-sim" id="bmc-sim-block" hidden>
+            <div class="bmc-sim-head">
+              <h2 class="detail-subhead bmc-sim-title">Coba pencarian dokumen</h2>
+              <span class="bmc-sim-badge">Simulasi dengan data contoh</span>
+            </div>
+
+            <div class="bmc-sim-controls">
+              <label class="bmc-sim-label" for="bmc-sim-search">Cari dokumen</label>
+              <input
+                type="search"
+                id="bmc-sim-search"
+                class="bmc-sim-input"
+                placeholder="Ketik nama atau kategori, mis. inspeksi..."
+                autocomplete="off"
+              />
+              <p class="bmc-sim-count" id="bmc-sim-count" aria-live="polite"></p>
+            </div>
+
+            <ul class="bmc-sim-list" id="bmc-sim-list"></ul>
+
+            <div class="bmc-sim-empty" id="bmc-sim-empty" hidden>
+              <p>Dokumen tidak ditemukan</p>
+              <button type="button" class="btn btn-secondary btn-sm" id="bmc-sim-clear">Hapus pencarian</button>
+            </div>
+
+            <div class="bmc-sim-preview" id="bmc-sim-preview" hidden>
+              <button type="button" class="bmc-sim-back" id="bmc-sim-back">← Kembali ke daftar</button>
+              <div class="bmc-sim-preview-head">
+                <strong id="bmc-sim-preview-name"></strong>
+                <span class="bmc-sim-cat" id="bmc-sim-preview-cat"></span>
+              </div>
+              <p id="bmc-sim-preview-summary"></p>
+            </div>
           </div>
 
           <div class="detail-block">
