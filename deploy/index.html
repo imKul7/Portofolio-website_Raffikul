@@ -54,6 +54,35 @@
       <div class="bg-glow bg-glow-left"></div>
       <div class="bg-glow bg-glow-right"></div>
       <div class="bg-spotlight"></div>
+      <!-- Luminous Nearly-Full Moon -->
+      <div class="night-moon" id="night-moon">
+        <div class="moon-halo"></div>
+        <svg class="moon-svg" viewBox="0 0 120 120" focusable="false">
+          <defs>
+            <radialGradient id="moon-disc-grad" cx="38%" cy="35%" r="68%">
+              <stop offset="0%" stop-color="#ffffff" />
+              <stop offset="56%" stop-color="#ebf2fb" />
+              <stop offset="86%" stop-color="#c9daf0" />
+              <stop offset="100%" stop-color="#9cb7d9" />
+            </radialGradient>
+            <clipPath id="moon-clip">
+              <circle cx="60" cy="60" r="46" />
+            </clipPath>
+          </defs>
+          <circle cx="60" cy="60" r="46" fill="url(#moon-disc-grad)" />
+          <g clip-path="url(#moon-clip)" opacity="0.28">
+            <ellipse cx="44" cy="45" rx="14" ry="11" fill="#8fa8c9" transform="rotate(-14 44 45)" />
+            <ellipse cx="67" cy="40" rx="10" ry="8" fill="#95aecf" transform="rotate(12 67 40)" />
+            <ellipse cx="76" cy="62" rx="12" ry="9" fill="#89a3c7" transform="rotate(-8 76 62)" />
+            <ellipse cx="51" cy="74" rx="11" ry="7" fill="#9bb2d1" transform="rotate(18 51 74)" />
+            <circle cx="35" cy="64" r="5" fill="#91abc9" />
+            <circle cx="62" cy="56" r="4" fill="#9fb6d4" />
+            <!-- Subtle waxing/gibbous shadow edge -->
+            <path d="M96,12 A46,46 0 0,1 96,108 A36,46 0 0,0 96,12 Z" fill="#1e3254" opacity="0.34" />
+          </g>
+          <circle cx="60" cy="60" r="46" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="1" />
+        </svg>
+      </div>
       <canvas class="bg-particles" id="bg-particles"></canvas>
     </div>
 
@@ -769,6 +798,9 @@
       </div>
     </div>
   </dialog>
+
+  <!-- Theme-aware click/tap burst overlay (pointer-events: none) -->
+  <canvas class="click-fx-canvas" id="click-fx-canvas" aria-hidden="true"></canvas>
 
   <script src="script.js"></script>
 </body>

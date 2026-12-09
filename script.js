@@ -429,6 +429,8 @@
   let mountBmcSimulation = () => {};
   let setNightEngineActive = () => {};
   let setMorningEngineActive = () => {};
+  let clearClickFeedback = () => {};
+  let triggerClickBurstAt = () => {};
 
   /* =========================================================
      1. PRELOADER (00:00 - 00:04)
@@ -768,7 +770,18 @@
       }
     };
 
+    const nightStage = document.getElementById('night-stage');
+    const updateNightMoonFade = () => {
+      if (!nightStage) return;
+      const vh = Math.max(1, window.innerHeight);
+      const ratio = Math.min(1, window.scrollY / (vh * 0.9));
+      const fade = 1 - ratio * 0.5;
+      nightStage.style.setProperty('--night-scroll-fade', fade.toFixed(3));
+    };
+
     resize();
+    updateNightMoonFade();
+    window.addEventListener('scroll', updateNightMoonFade, { passive: true });
     window.addEventListener('resize', resize, { passive: true });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
@@ -786,7 +799,7 @@
   };
 
   /* =========================================================
-     2B. LIVING MORNING MOUNTAIN SCENE (CLOUDS, LEAVES, BIRD)
+     2B. LIVING MORNING MOUNTAIN SCENE (CLOUDS, 3-DEPTH LEAVES, FLOCKS & PERCHER)
      ========================================================= */
   const initMorningScene = () => {
     const stage = document.getElementById('morning-stage');
@@ -796,26 +809,44 @@
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    // Pengaturan kepadatan daun & kawanan burung (mudah disetel ulang)
+    const MORNING_CONFIG = {
+      desktopLeaves: 16,      // 12-20 daun bersamaan di desktop
+      mobileLeaves: 8,        // 6-10 daun bersamaan di HP
+      desktopFlocks: 3,       // 2-3 kawanan di desktop (3-5 burung per kawanan)
+      mobileFlocks: 2         // 1-2 kawanan di HP (2-3 burung per kawanan)
+    };
+
     let width = 0;
     let height = 0;
     let clouds = [];
     let leaves = [];
-    let bird = null;
+    let flocks = [];
+    let percher = null;
     let rafId = 0;
     let isRunning = false;
     let morningDesired = document.documentElement.dataset.theme === 'light';
-    let nextLeafGustAt = 0;
-    let nextBirdAt = 0;
+    let nextPercherAt = 0;
     let pointerX = -9999;
     let pointerY = -9999;
     let pointerActive = false;
+
+    // Cohesive periodic wind gust state
+    const wind = {
+      active: false,
+      dir: -1,
+      strength: 0,
+      targetStrength: 0,
+      bandY: 0.35,
+      endAt: 0,
+      nextAt: 0
+    };
 
     const isMobile = () => width <= 760;
 
     const updateScrollSoftness = () => {
       const vh = Math.max(1, window.innerHeight);
       const ratio = Math.min(1, window.scrollY / (vh * 0.85));
-      // Full vividness in Hero, softer calm backdrop in Tentang/Portofolio/Kontak
       const fade = 1 - ratio * 0.56;
       stage.style.setProperty('--scene-scroll-fade', fade.toFixed(3));
     };
@@ -861,165 +892,286 @@
       ctx.restore();
     };
 
-    const spawnLeafGust = (now) => {
-      const count = isMobile() ? 1 + Math.floor(Math.random() * 2) : 2 + Math.floor(Math.random() * 2);
-      const fromRight = Math.random() < 0.72;
-      for (let i = 0; i < count; i += 1) {
-        leaves.push({
-          x: fromRight ? width + 24 + i * 38 : -24 - i * 38,
-          y: height * (0.08 + Math.random() * 0.28) + i * 16,
-          vx: (fromRight ? -1 : 1) * (0.95 + Math.random() * 0.65),
-          vy: 0.42 + Math.random() * 0.38,
-          rot: Math.random() * Math.PI * 2,
-          vRot: (Math.random() - 0.5) * 0.045,
-          phase: Math.random() * Math.PI * 2,
-          size: 5 + Math.random() * 3,
-          tone: i % 2 === 0 ? '#5c8478' : '#7a9e7e',
-          alpha: 0.78
-        });
-      }
-      // Asynchronous cadence distinct from bird
-      nextLeafGustAt = now + (isMobile() ? 10500 : 7500) + Math.random() * 5500;
+    // 3-depth natural leaves (far, mid, near) in olive, pale green, and morning gold
+    const LEAF_PALETTE = [
+      ['#8aa693', '#9bb5a3', '#a9b89c'], // Far (paler)
+      ['#5e826c', '#769876', '#b89f63'], // Mid (olive, sage, warm gold)
+      ['#4d735d', '#6e8f6b', '#c6a256']  // Near (richer)
+    ];
+
+    const pickLeafX = (entryMode) => {
+      // Favor outer edges & sky corridors so center reading areas stay calm
+      if (entryMode === 'left') return -12 + Math.random() * (width * 0.22);
+      if (entryMode === 'right') return width * 0.78 + Math.random() * (width * 0.24);
+      const r = Math.random();
+      if (r < 0.36) return Math.random() * width * 0.26;
+      if (r < 0.72) return width * 0.72 + Math.random() * width * 0.28;
+      return width * 0.26 + Math.random() * width * 0.46;
+    };
+
+    const createLeaf = (midFlight = false) => {
+      const rDepth = Math.random();
+      const depth = rDepth < 0.36 ? 0 : rDepth < 0.84 ? 1 : 2;
+      const modes = ['top', 'left', 'right'];
+      const entry = modes[Math.floor(Math.random() * modes.length)];
+
+      // Natural varied horizontal drift: some left, some right, some near-vertical sway
+      const dirChoice = Math.random();
+      const baseVx =
+        dirChoice < 0.42
+          ? -(0.22 + Math.random() * 0.42)
+          : dirChoice < 0.76
+          ? 0.22 + Math.random() * 0.42
+          : (Math.random() - 0.5) * 0.2;
+
+      const speedScale = depth === 0 ? 0.62 : depth === 1 ? 1 : 1.38;
+      const size =
+        depth === 0
+          ? 4.2 + Math.random() * 1.6
+          : depth === 1
+          ? 6 + Math.random() * 2.2
+          : 8.5 + Math.random() * 2.4;
+
+      const palette = LEAF_PALETTE[depth];
+      return {
+        depth,
+        x: midFlight ? pickLeafX('top') : pickLeafX(entry),
+        y: midFlight
+          ? height * (0.04 + Math.random() * 0.86)
+          : entry === 'top'
+          ? -14 - Math.random() * 60
+          : height * (0.02 + Math.random() * 0.36),
+        vx: baseVx * speedScale,
+        vy: (0.48 + Math.random() * 0.36) * speedScale,
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * (depth === 2 ? 0.068 : 0.042),
+        swayPhase: Math.random() * Math.PI * 2,
+        swaySpeed: 0.024 + Math.random() * 0.028,
+        swayAmp: (0.28 + Math.random() * 0.4) * speedScale,
+        size,
+        aspect: 0.52 + Math.random() * 0.24,
+        tone: palette[Math.floor(Math.random() * palette.length)],
+        alpha: depth === 0 ? 0.46 : depth === 1 ? 0.74 : 0.86
+      };
+    };
+
+    const initLeaves = () => {
+      const target = isMobile()
+        ? MORNING_CONFIG.mobileLeaves
+        : MORNING_CONFIG.desktopLeaves;
+      leaves = Array.from({ length: target }, () => createLeaf(true));
     };
 
     const drawLeaf = (l) => {
       ctx.save();
       ctx.translate(l.x, l.y);
       ctx.rotate(l.rot);
-      ctx.fillStyle = l.tone;
       ctx.globalAlpha = l.alpha;
+      ctx.fillStyle = l.tone;
       ctx.beginPath();
       ctx.moveTo(-l.size, 0);
-      ctx.quadraticCurveTo(0, -l.size * 0.72, l.size, 0);
-      ctx.quadraticCurveTo(0, l.size * 0.72, -l.size, 0);
+      ctx.quadraticCurveTo(0, -l.size * l.aspect, l.size, 0);
+      ctx.quadraticCurveTo(0, l.size * l.aspect, -l.size, 0);
       ctx.fill();
+      // Subtle center vein on mid/near leaves
+      if (l.depth >= 1) {
+        ctx.strokeStyle = 'rgba(255, 252, 240, 0.35)';
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        ctx.moveTo(-l.size * 0.75, 0);
+        ctx.lineTo(l.size * 0.7, 0);
+        ctx.stroke();
+      }
       ctx.restore();
+    };
+
+    // Multiple bird flocks with varied routes + individual wing/glide phases
+    const createFlock = (routeIndex, initialDelay = 0) => {
+      const mobile = isMobile();
+      const count = mobile
+        ? 2 + Math.floor(Math.random() * 2) // 2-3 birds on mobile
+        : 3 + Math.floor(Math.random() * 3); // 3-5 birds on desktop
+
+      // 0: Far left->right over ridge | 1: Mid right->left dip & climb | 2: Nearer curved arc
+      const route = routeIndex % 3;
+      const goRight = route === 0;
+      const baseSpeed =
+        route === 0
+          ? 0.95 + Math.random() * 0.25
+          : route === 1
+          ? 1.35 + Math.random() * 0.3
+          : 1.55 + Math.random() * 0.3;
+      const scale = route === 0 ? 0.62 : route === 1 ? 0.84 : 1.0;
+      const baseY =
+        route === 0
+          ? height * (0.44 + Math.random() * 0.1)
+          : route === 1
+          ? height * (0.2 + Math.random() * 0.12)
+          : height * (0.3 + Math.random() * 0.12);
+
+      const startX = goRight ? -48 : width + 48;
+      const members = Array.from({ length: count }, (_, idx) => ({
+        offsetX: (goRight ? -1 : 1) * (idx * (22 + Math.random() * 14)),
+        offsetY: (idx % 2 === 0 ? -1 : 1) * (6 + Math.random() * 14) + idx * 3,
+        wingPhase: Math.random() * Math.PI * 2,
+        wingSpeed: 0.2 + Math.random() * 0.08,
+        glideCycle: Math.random() * Math.PI * 2,
+        sizeScale: scale * (0.88 + Math.random() * 0.24)
+      }));
+
+      return {
+        route,
+        goRight,
+        x: startX,
+        y: baseY,
+        baseY,
+        vx: (goRight ? 1 : -1) * baseSpeed,
+        vy: 0,
+        curvePhase: Math.random() * Math.PI * 2,
+        delay: initialDelay,
+        alpha: route === 0 ? 0.52 : route === 1 ? 0.72 : 0.84,
+        members
+      };
+    };
+
+    const initFlocks = () => {
+      const count = isMobile()
+        ? MORNING_CONFIG.mobileFlocks
+        : MORNING_CONFIG.desktopFlocks;
+      // Stagger initial entry so Flock 1 appears within ~1.2s, Flock 2 ~4.5s, Flock 3 ~8.5s
+      flocks = Array.from({ length: count }, (_, i) =>
+        createFlock(i, i === 0 ? 50 : i === 1 ? 260 : 500)
+      );
     };
 
     const getBranchPerchPoint = () => {
       if (!branchEl || width < 820) return null;
       const rect = branchEl.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return null;
-      // Tip of branch path ends near viewBox (54, 100) out of (260, 150)
       return {
         x: rect.left + rect.width * (58 / 260),
         y: rect.top + rect.height * (98 / 150)
       };
     };
 
-    const spawnBird = (now) => {
+    const spawnPercher = (now) => {
       const perch = getBranchPerchPoint();
-      if (perch) {
-        bird = {
-          mode: 'perch-story',
-          phase: 'arrive',
-          t: 0,
-          x: width + 28,
-          y: Math.max(48, perch.y - 72),
-          startX: width + 28,
-          startY: Math.max(48, perch.y - 72),
-          perchX: perch.x,
-          perchY: perch.y,
-          wingPhase: 0,
-          facingLeft: true,
-          perchUntil: 0
-        };
-      } else {
-        // Narrow viewport without branch: clean cross-sky flight
-        const startY = height * (0.14 + Math.random() * 0.16);
-        bird = {
-          mode: 'flyby',
-          x: width + 24,
-          y: startY,
-          vx: -1.65,
-          vy: -0.14,
-          wingPhase: 0,
-          facingLeft: true
-        };
+      if (!perch) {
+        nextPercherAt = now + 18000;
+        return;
       }
-      nextBirdAt = now + 15000 + Math.random() * 9000;
+      percher = {
+        phase: 'arrive',
+        t: 0,
+        x: width + 28,
+        y: Math.max(48, perch.y - 72),
+        startX: width + 28,
+        startY: Math.max(48, perch.y - 72),
+        perchX: perch.x,
+        perchY: perch.y,
+        wingPhase: 0,
+        perchUntil: 0,
+        vx: -2,
+        vy: -1
+      };
+      nextPercherAt = now + 18000 + Math.random() * 10000;
     };
 
-    const drawBird = (b, now) => {
+    const drawFlyingBird = (x, y, scale, facingLeft, pitchRad, wingPhase, isGliding, alpha) => {
       ctx.save();
-      ctx.translate(b.x, b.y);
-      if (!b.facingLeft) ctx.scale(-1, 1);
+      ctx.translate(x, y);
+      if (!facingLeft) ctx.scale(-1, 1);
+      ctx.rotate(pitchRad);
+      ctx.scale(scale, scale);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = '#253948';
+      ctx.strokeStyle = '#253948';
 
-      const isPerched = b.mode === 'perch-story' && b.phase === 'perch';
-      ctx.fillStyle = '#273c4b';
-      ctx.strokeStyle = '#273c4b';
+      const flap = isGliding ? -2.2 : Math.sin(wingPhase) * 7.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 6.6, 3, -0.08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(-6.2, -1.4, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 1.9;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-1, -1);
+      ctx.quadraticCurveTo(2, -7 + flap, 9, -4 + flap);
+      ctx.moveTo(1, 0);
+      ctx.quadraticCurveTo(4, -5 + flap * 0.65, 10, -2 + flap * 0.65);
+      ctx.stroke();
+      ctx.restore();
+    };
 
-      if (isPerched) {
-        // Tiny feet gripping the branch tip at (0, 0)
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(-2, -4);
-        ctx.lineTo(-2, 0);
-        ctx.moveTo(2, -4);
-        ctx.lineTo(2, 0);
-        ctx.stroke();
+    const drawPerchedBird = (x, y, now) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = '#253948';
+      ctx.strokeStyle = '#253948';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-2, -4);
+      ctx.lineTo(-2, 0);
+      ctx.moveTo(2, -4);
+      ctx.lineTo(2, 0);
+      ctx.stroke();
 
-        // Compact perched body & folded wing
-        const headBob = Math.sin(now * 0.004) * 0.8;
-        ctx.beginPath();
-        ctx.ellipse(0, -8, 7.5, 4.6, -0.22, 0, Math.PI * 2);
-        ctx.fill();
-        // Tail
-        ctx.beginPath();
-        ctx.moveTo(6, -7);
-        ctx.lineTo(13, -3.5);
-        ctx.lineTo(12, -1.5);
-        ctx.lineTo(5, -5.5);
-        ctx.closePath();
-        ctx.fill();
-        // Head & beak
-        ctx.beginPath();
-        ctx.arc(-6.2, -11.8 + headBob, 3.3, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.moveTo(-9, -12 + headBob);
-        ctx.lineTo(-12.2, -11.2 + headBob);
-        ctx.lineTo(-9, -10.5 + headBob);
-        ctx.closePath();
-        ctx.fill();
-      } else {
-        // In-flight silhouette with gentle flapping or gliding wings
-        const flap =
-          b.phase === 'glide'
-            ? -2.5
-            : Math.sin(b.wingPhase) * 7.5;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 6.8, 3.2, -0.1, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(-6.4, -1.5, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(-1, -1);
-        ctx.quadraticCurveTo(2, -7 + flap, 9, -4 + flap);
-        ctx.moveTo(1, 0);
-        ctx.quadraticCurveTo(4, -5 + flap * 0.7, 10, -2 + flap * 0.7);
-        ctx.stroke();
-      }
+      const headBob = Math.sin(now * 0.004) * 0.75;
+      ctx.beginPath();
+      ctx.ellipse(0, -8, 7.4, 4.5, -0.22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(6, -7);
+      ctx.lineTo(13, -3.5);
+      ctx.lineTo(12, -1.5);
+      ctx.lineTo(5, -5.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(-6.2, -11.6 + headBob, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-9, -11.8 + headBob);
+      ctx.lineTo(-12, -11 + headBob);
+      ctx.lineTo(-9, -10.3 + headBob);
+      ctx.closePath();
+      ctx.fill();
       ctx.restore();
     };
 
     const drawStatic = () => {
       ctx.clearRect(0, 0, width, height);
       clouds.forEach(drawCloud);
+      leaves.slice(0, 8).forEach(drawLeaf);
     };
 
     const frame = (now) => {
       if (!isRunning) return;
       ctx.clearRect(0, 0, width, height);
 
-      // 1. Clouds (gentle drift + soft desktop pointer yield + wind-gust coupling)
+      // Update periodic cohesive wind gust
+      if (!wind.active && now >= wind.nextAt) {
+        wind.active = true;
+        wind.dir = Math.random() < 0.65 ? -1 : 1;
+        wind.targetStrength = 0.65 + Math.random() * 0.55;
+        wind.bandY = 0.15 + Math.random() * 0.55;
+        wind.endAt = now + 3000 + Math.random() * 1800;
+      } else if (wind.active && now >= wind.endAt) {
+        wind.active = false;
+        wind.targetStrength = 0;
+        wind.nextAt = now + 5500 + Math.random() * 5500;
+      }
+      wind.strength += (wind.targetStrength - wind.strength) * 0.025;
+
+      // 1. Clouds (slow drift + desktop pointer yield + wind gust coupling)
       for (const c of clouds) {
-        c.x -= c.speed + c.gustBoost;
+        const gustEffect = wind.strength * (wind.dir < 0 ? 0.35 : -0.15);
+        c.x -= c.speed + c.gustBoost + gustEffect;
         c.gustBoost *= 0.96;
         if (c.x < -120) c.x = width + 110;
+        if (c.x > width + 130) c.x = -110;
 
         let targetPush = 0;
         if (supportsFineHover && pointerActive) {
@@ -1035,78 +1187,119 @@
         drawCloud(c);
       }
 
-      // 2. Coupled wind gust leaves
-      if (now >= nextLeafGustAt && leaves.length < 4) {
-        spawnLeafGust(now);
+      // 2. Bird flocks (multiple groups, varied routes, staggered flaps + glides)
+      for (let i = 0; i < flocks.length; i += 1) {
+        const f = flocks[i];
+        if (f.delay > 0) {
+          f.delay -= 1;
+          continue;
+        }
+        f.curvePhase += 0.014;
+        const prevY = f.y;
+        f.x += f.vx;
+        if (f.route === 0) {
+          f.y = f.baseY + Math.sin(f.curvePhase) * 14;
+        } else if (f.route === 1) {
+          // Dip slightly then climb smoothly
+          const progress = Math.max(0, Math.min(1, 1 - f.x / Math.max(1, width)));
+          f.y = f.baseY + Math.sin(progress * Math.PI) * 34 - progress * 22;
+        } else {
+          // Gentle curved arc
+          f.y = f.baseY + Math.sin(f.curvePhase * 0.85) * 28;
+        }
+        f.vy = f.y - prevY;
+        const pitch = Math.max(-0.28, Math.min(0.28, Math.atan2(f.vy, Math.abs(f.vx)) * 0.8));
+
+        for (const m of f.members) {
+          m.wingPhase += m.wingSpeed;
+          m.glideCycle += 0.018;
+          const isGliding = Math.sin(m.glideCycle) > 0.68;
+          drawFlyingBird(
+            f.x + m.offsetX,
+            f.y + m.offsetY + Math.sin(m.glideCycle) * 3.5,
+            m.sizeScale,
+            !f.goRight,
+            pitch,
+            m.wingPhase,
+            isGliding,
+            f.alpha
+          );
+        }
+
+        const outOfBounds = f.goRight ? f.x > width + 180 : f.x < -180;
+        if (outOfBounds) {
+          flocks[i] = createFlock(f.route, 140 + Math.floor(Math.random() * 220));
+        }
       }
 
-      for (let i = leaves.length - 1; i >= 0; i -= 1) {
-        const l = leaves[i];
-        l.phase += 0.045;
-        l.x += l.vx + Math.sin(l.phase) * 0.35;
-        l.y += l.vy + Math.cos(l.phase * 0.8) * 0.18;
-        l.rot += l.vRot;
-
-        // Subtle wind coupling: nearby cloud accelerates gently when leaf passes
-        for (const c of clouds) {
-          if (Math.hypot(c.x - l.x, c.y - l.y) < 180) {
-            c.gustBoost = Math.min(0.45, c.gustBoost + 0.015);
+      // 3. Occasional solo branch percher (desktop/tablet where branch is visible)
+      if (!percher && now >= nextPercherAt) {
+        spawnPercher(now);
+      }
+      if (percher) {
+        if (percher.phase === 'arrive' || percher.phase === 'glide') {
+          percher.t = Math.min(1, percher.t + 0.014);
+          const ease = 1 - Math.pow(1 - percher.t, 3);
+          const nextX = percher.startX + (percher.perchX - percher.startX) * ease;
+          const arcLift = percher.phase === 'arrive' ? Math.sin(percher.t * Math.PI) * 24 : 0;
+          const nextY = percher.startY + (percher.perchY - percher.startY) * ease - arcLift;
+          percher.vx = nextX - percher.x;
+          percher.vy = nextY - percher.y;
+          percher.x = nextX;
+          percher.y = nextY;
+          percher.wingPhase += 0.3;
+          if (percher.t >= 0.72) percher.phase = 'glide';
+          if (percher.t >= 1) {
+            percher.phase = 'perch';
+            percher.x = percher.perchX;
+            percher.y = percher.perchY;
+            percher.perchUntil = now + 3400 + Math.random() * 1400;
           }
+          drawFlyingBird(
+            percher.x,
+            percher.y,
+            0.96,
+            true,
+            Math.max(-0.3, Math.min(0.3, Math.atan2(percher.vy, Math.abs(percher.vx) + 0.1))),
+            percher.wingPhase,
+            percher.phase === 'glide',
+            0.92
+          );
+        } else if (percher.phase === 'perch') {
+          drawPerchedBird(percher.x, percher.y, now);
+          if (now >= percher.perchUntil) {
+            percher.phase = 'depart';
+            percher.vx = -2.2;
+            percher.vy = -1.1;
+          }
+        } else if (percher.phase === 'depart') {
+          percher.x += percher.vx;
+          percher.y += percher.vy;
+          percher.vx -= 0.025;
+          percher.wingPhase += 0.35;
+          drawFlyingBird(percher.x, percher.y, 0.96, true, -0.25, percher.wingPhase, false, 0.92);
+          if (percher.x < -48 || percher.y < -48) percher = null;
         }
+      }
+
+      // 4. Abundant 3-depth falling leaves (recycled cleanly in fixed pool)
+      for (let i = 0; i < leaves.length; i += 1) {
+        const l = leaves[i];
+        l.swayPhase += l.swaySpeed;
+        const bandProximity = Math.max(
+          0,
+          1 - Math.abs(l.y / Math.max(1, height) - wind.bandY) * 2.4
+        );
+        const gustPush = wind.strength * wind.dir * bandProximity * (0.55 + l.depth * 0.35);
+
+        l.x += l.vx + Math.sin(l.swayPhase) * l.swayAmp + gustPush;
+        l.y += l.vy + Math.abs(Math.cos(l.swayPhase * 0.7)) * 0.16;
+        l.rot += l.vRot + gustPush * 0.025;
 
         drawLeaf(l);
-        if (l.y > height + 24 || l.x < -48 || l.x > width + 48) {
-          leaves.splice(i, 1);
-        }
-      }
 
-      // 3. Little bird (arrive -> glide -> perch -> depart)
-      if (!bird && now >= nextBirdAt) {
-        spawnBird(now);
-      }
-
-      if (bird) {
-        if (bird.mode === 'flyby') {
-          bird.x += bird.vx;
-          bird.y += bird.vy + Math.sin(now * 0.006) * 0.25;
-          bird.wingPhase += 0.26;
-          drawBird(bird, now);
-          if (bird.x < -40) bird = null;
-        } else {
-          if (bird.phase === 'arrive') {
-            bird.t = Math.min(1, bird.t + 0.014);
-            const ease = 1 - Math.pow(1 - bird.t, 3);
-            bird.x = bird.startX + (bird.perchX - bird.startX) * ease;
-            bird.y = bird.startY + (bird.perchY - bird.startY) * ease - Math.sin(bird.t * Math.PI) * 26;
-            bird.wingPhase += 0.32;
-            if (bird.t >= 0.72) bird.phase = 'glide';
-          } else if (bird.phase === 'glide') {
-            bird.t = Math.min(1, bird.t + 0.015);
-            const ease = 1 - Math.pow(1 - bird.t, 3);
-            bird.x = bird.startX + (bird.perchX - bird.startX) * ease;
-            bird.y = bird.startY + (bird.perchY - bird.startY) * ease;
-            if (bird.t >= 1) {
-              bird.phase = 'perch';
-              bird.x = bird.perchX;
-              bird.y = bird.perchY;
-              bird.perchUntil = now + 3400 + Math.random() * 1400;
-            }
-          } else if (bird.phase === 'perch') {
-            if (now >= bird.perchUntil) {
-              bird.phase = 'depart';
-              bird.vx = -2.2;
-              bird.vy = -1.15;
-            }
-          } else if (bird.phase === 'depart') {
-            bird.x += bird.vx;
-            bird.y += bird.vy;
-            bird.vx -= 0.025;
-            bird.wingPhase += 0.36;
-            if (bird.x < -48 || bird.y < -48) {
-              bird = null;
-            }
-          }
-          if (bird) drawBird(bird, now);
+        if (l.y > height + 26 || l.x < -56 || l.x > width + 56) {
+          leaves[i] = createLeaf(false);
         }
       }
 
@@ -1121,6 +1314,8 @@
       canvas.height = Math.floor(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       initClouds();
+      initLeaves();
+      initFlocks();
       updateScrollSoftness();
       if (morningDesired && reducedMotion) drawStatic();
     };
@@ -1132,9 +1327,11 @@
         return;
       }
       if (isRunning) return;
+      if (!leaves.length) initLeaves();
+      if (!flocks.length) initFlocks();
       const now = performance.now();
-      if (!nextLeafGustAt || nextLeafGustAt < now) nextLeafGustAt = now + 2600;
-      if (!nextBirdAt || nextBirdAt < now) nextBirdAt = now + 4200;
+      wind.nextAt = now + 2400;
+      nextPercherAt = now + 6800;
       isRunning = true;
       rafId = requestAnimationFrame(frame);
     };
@@ -1143,8 +1340,10 @@
       isRunning = false;
       if (rafId) cancelAnimationFrame(rafId);
       rafId = 0;
-      leaves = [];
-      bird = null;
+      percher = null;
+      wind.active = false;
+      wind.strength = 0;
+      wind.targetStrength = 0;
     };
 
     setMorningEngineActive = (active) => {
@@ -1185,6 +1384,258 @@
 
     resize();
     if (morningDesired) start();
+  };
+
+  /* =========================================================
+     2D. THEME-AWARE CLICK / TAP BURST FEEDBACK
+     ========================================================= */
+  const initClickFeedback = () => {
+    const canvas = document.getElementById('click-fx-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const MAX_PARTICLES = 60;
+    let width = 0;
+    let height = 0;
+    let particles = [];
+    let rafId = 0;
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    const clearAll = () => {
+      particles = [];
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = 0;
+      ctx.clearRect(0, 0, width, height);
+    };
+
+    clearClickFeedback = clearAll;
+
+    const spawnBurst = (x, y, themeOverride, compact = false) => {
+      if (reducedMotion || document.hidden) return;
+      const theme =
+        themeOverride ||
+        (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+
+      if (theme === 'light') {
+        // Morning burst: 4-7 crisp close-up leaves popping outward then curving down
+        const count = compact ? 4 : 5 + Math.floor(Math.random() * 3);
+        const tones = ['#5a8268', '#779a74', '#c9a355'];
+        for (let i = 0; i < count; i += 1) {
+          const angle = -Math.PI * 0.85 + (i / Math.max(1, count - 1)) * Math.PI * 0.7 + (Math.random() - 0.5) * 0.35;
+          const speed = (compact ? 1.5 : 2.1) + Math.random() * 1.8;
+          particles.push({
+            kind: 'leaf',
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 0.8,
+            gravity: 0.085 + Math.random() * 0.03,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 0.16,
+            size: (compact ? 4.8 : 5.6) + Math.random() * 2.2,
+            tone: tones[i % tones.length],
+            life: 0,
+            maxLife: 52 + Math.floor(Math.random() * 32) // ~0.85-1.4s at 60fps
+          });
+        }
+      } else {
+        // Night burst: white-silver 4-point star + 4-6 ice-blue sparks + occasional thin crescent
+        particles.push({
+          kind: 'star',
+          x,
+          y,
+          size: compact ? 8 : 11,
+          life: 0,
+          maxLife: 24
+        });
+        const sparkCount = compact ? 4 : 5 + Math.floor(Math.random() * 2);
+        for (let i = 0; i < sparkCount; i += 1) {
+          const angle = (Math.PI * 2 * i) / sparkCount + (Math.random() - 0.5) * 0.45;
+          const speed = (compact ? 1.4 : 2.0) + Math.random() * 1.9;
+          particles.push({
+            kind: 'spark',
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            size: 1.5 + Math.random() * 1.3,
+            life: 0,
+            maxLife: 28 + Math.floor(Math.random() * 16)
+          });
+        }
+        if (!compact && Math.random() < 0.38) {
+          particles.push({
+            kind: 'crescent',
+            x: x + (Math.random() - 0.5) * 14,
+            y: y + (Math.random() - 0.5) * 14,
+            vx: (Math.random() - 0.5) * 0.7,
+            vy: -0.6 - Math.random() * 0.4,
+            rot: -0.6 + Math.random() * 1.2,
+            size: 5.5,
+            life: 0,
+            maxLife: 34
+          });
+        }
+      }
+
+      // Enforce upper cap so rapid clicks stay light
+      if (particles.length > MAX_PARTICLES) {
+        particles.splice(0, particles.length - MAX_PARTICLES);
+      }
+      if (!rafId) rafId = requestAnimationFrame(tick);
+    };
+
+    triggerClickBurstAt = spawnBurst;
+
+    const tick = () => {
+      rafId = 0;
+      ctx.clearRect(0, 0, width, height);
+
+      for (let i = particles.length - 1; i >= 0; i -= 1) {
+        const p = particles[i];
+        p.life += 1;
+        const progress = p.life / p.maxLife;
+        if (progress >= 1) {
+          particles.splice(i, 1);
+          continue;
+        }
+        const alpha = progress < 0.15 ? progress / 0.15 : 1 - (progress - 0.15) / 0.85;
+
+        if (p.kind === 'leaf') {
+          p.vy += p.gravity;
+          p.vx *= 0.975;
+          p.x += p.vx + Math.sin(p.life * 0.16) * 0.45;
+          p.y += p.vy;
+          p.rot += p.vRot;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.globalAlpha = Math.max(0, alpha * 0.92);
+          ctx.fillStyle = p.tone;
+          ctx.beginPath();
+          ctx.moveTo(-p.size, 0);
+          ctx.quadraticCurveTo(0, -p.size * 0.62, p.size, 0);
+          ctx.quadraticCurveTo(0, p.size * 0.62, -p.size, 0);
+          ctx.fill();
+          ctx.restore();
+        } else if (p.kind === 'star') {
+          const r = p.size * (0.45 + Math.sin(progress * Math.PI) * 0.85);
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.globalAlpha = Math.max(0, alpha);
+          ctx.strokeStyle = '#f4f8ff';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(-r, 0);
+          ctx.lineTo(r, 0);
+          ctx.moveTo(0, -r);
+          ctx.lineTo(0, r);
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(0, 0, 2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (p.kind === 'spark') {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vx *= 0.93;
+          p.vy *= 0.93;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, alpha);
+          ctx.fillStyle = '#8bd3ff';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (p.kind === 'crescent') {
+          p.x += p.vx;
+          p.y += p.vy;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.globalAlpha = Math.max(0, alpha * 0.85);
+          ctx.strokeStyle = '#dbeafe';
+          ctx.lineWidth = 1.3;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size, -Math.PI * 0.65, Math.PI * 0.55);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      if (particles.length > 0 && !document.hidden) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    // Single unified pointer stream: 1 tap/click = 1 burst; ignores drags, swipes, text selection & inputs
+    let downX = 0;
+    let downY = 0;
+    let downTime = 0;
+    let activePointerId = null;
+
+    document.addEventListener(
+      'pointerdown',
+      (event) => {
+        if (event.button !== 0 && event.pointerType === 'mouse') return;
+        activePointerId = event.pointerId;
+        downX = event.clientX;
+        downY = event.clientY;
+        downTime = performance.now();
+      },
+      { passive: true }
+    );
+
+    document.addEventListener(
+      'pointerup',
+      (event) => {
+        if (activePointerId !== event.pointerId) return;
+        activePointerId = null;
+
+        const moved = Math.hypot(event.clientX - downX, event.clientY - downY);
+        const elapsed = performance.now() - downTime;
+        // Skip drags (ID card, lamp pull, scroll swipes) and long holds
+        if (moved > 10 || elapsed > 500) return;
+
+        const target = event.target;
+        if (
+          target instanceof Element &&
+          (target.closest('input, textarea, select, [contenteditable="true"]') ||
+            target.closest('#theme-lamp-btn'))
+        ) {
+          return;
+        }
+
+        // Skip if user just dragged to select text
+        const sel = window.getSelection ? window.getSelection().toString() : '';
+        if (sel && sel.trim().length > 0) return;
+
+        spawnBurst(event.clientX, event.clientY);
+      },
+      { passive: true }
+    );
+
+    document.addEventListener('pointercancel', () => {
+      activePointerId = null;
+    });
+
+    window.addEventListener('resize', resize, { passive: true });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) clearAll();
+    });
+
+    resize();
   };
 
   /* =========================================================
@@ -1276,8 +1727,11 @@
 
     const toggleTheme = () => {
       const next = currentTheme === 'light' ? 'dark' : 'light';
+      clearClickFeedback();
       applyTheme(next, { persist: true, animate: true });
       triggerLampSway();
+      const rect = btn.getBoundingClientRect();
+      triggerClickBurstAt(rect.left + rect.width / 2, rect.bottom - 6, next, true);
     };
 
     // Dual interaction: click/tap/keyboard OR pull-cord drag (24-36px)
@@ -3396,6 +3850,7 @@
   initProjectCardExperience();
   initParticlesAndMeteors();
   initMorningScene();
+  initClickFeedback();
   initThemeController();
   initAboutPortraitAura();
   initLanyardCard();

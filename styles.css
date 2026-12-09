@@ -4406,3 +4406,112 @@ html[data-theme="light"] #tentang .portrait-aura-base {
     filter: blur(13px);
   }
 }
+
+
+/* =========================================================
+   NIGHT MODE: LUMINOUS MOON & CLICK-FX OVERLAY
+   ========================================================= */
+.night-stage {
+  --night-scroll-fade: 1;
+}
+
+.night-moon {
+  position: absolute;
+  left: 52%;
+  top: 14%;
+  width: clamp(68px, 6.4vw, 88px);
+  aspect-ratio: 1;
+  pointer-events: none;
+  z-index: 1;
+  transform: translate3d(-50%, 0, 0) scale(1);
+  opacity: calc(0.96 * var(--night-scroll-fade, 1));
+  transition:
+    opacity 780ms cubic-bezier(0.22, 1, 0.36, 1) 120ms,
+    transform 860ms cubic-bezier(0.22, 1, 0.36, 1) 120ms;
+}
+
+html[data-theme="light"] .night-moon {
+  opacity: 0;
+  transform: translate3d(-50%, 16px, 0) scale(0.9);
+  transition:
+    opacity 420ms ease 0ms,
+    transform 480ms ease 0ms;
+}
+
+.moon-halo {
+  position: absolute;
+  inset: -115%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(226, 240, 255, 0.34) 0%,
+    rgba(139, 211, 255, 0.2) 24%,
+    rgba(56, 123, 255, 0.09) 48%,
+    transparent 74%
+  );
+  opacity: var(--night-scroll-fade, 1);
+  transition: opacity 420ms ease;
+}
+
+.moon-svg {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 0 18px rgba(186, 224, 255, 0.55));
+}
+
+/* Subtle silver moonlight edge reflection on ID card front in dark mode */
+html:not([data-theme="light"]) .id-card-front {
+  box-shadow:
+    -2px -1px 14px rgba(186, 224, 255, 0.14),
+    0 26px 54px rgba(0, 0, 0, 0.62),
+    0 0 0 1px rgba(15, 23, 42, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.78);
+}
+
+@media (max-width: 960px) {
+  .night-moon {
+    left: 56%;
+    top: 12%;
+    width: 68px;
+  }
+}
+
+@media (max-width: 760px) {
+  .night-moon {
+    left: auto;
+    right: 8%;
+    top: 10%;
+    width: 54px;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  html[data-theme="light"] .night-moon {
+    transform: translate3d(0, 14px, 0) scale(0.9);
+  }
+}
+
+/* Theme-aware click/tap burst overlay */
+.click-fx-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 450;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .night-moon {
+    transition: opacity 220ms ease !important;
+    transform: translate3d(-50%, 0, 0) !important;
+  }
+
+  @media (max-width: 760px) {
+    .night-moon {
+      transform: none !important;
+    }
+  }
+}
