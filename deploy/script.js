@@ -3719,18 +3719,274 @@
   };
 
   /* =========================================================
-     3C. ABOUT PORTRAIT ANIME AURA (POINTER FLOW, 300MS WAVE, VIEWPORT PAUSE)
+     3C. ABOUT PORTRAIT: VOLUMETRIC ROLLING SMOKE AURA & POINTER FLOW
      ========================================================= */
   const initAboutPortraitAura = () => {
     const stage = document.getElementById('about-portrait-stage');
     const waveEl = document.getElementById('portrait-hover-wave');
+    const smokeCanvas = document.getElementById('portrait-smoke-canvas');
     if (!stage) return;
 
     let inViewport = false;
     let hasIgnited = false;
+    let leftBoost = 0;
+    let rightBoost = 0;
+    let targetLeftBoost = 0;
+    let targetRightBoost = 0;
+
+    // --- Volumetric Cold Smoke Engine on #portrait-smoke-canvas ---
+    const ctx = smokeCanvas ? smokeCanvas.getContext('2d') : null;
+    let sw = 0;
+    let sh = 0;
+    let plumes = [];
+    let embers = [];
+    let smokeRaf = 0;
+    let smokeRunning = false;
+
+    const isMobile = () => window.innerWidth <= 760;
+
+    const createPlume = (side, index, preseed = false) => {
+      // side: -1 (left edge) or +1 (right edge)
+      const mobile = isMobile();
+      const padX = mobile ? 28 : 52;
+      const padBottom = mobile ? 18 : 24;
+      const frameLeft = padX;
+      const frameRight = sw - padX;
+      const frameBottom = sh - padBottom;
+      const frameH = Math.max(200, sh - padBottom - (mobile ? 26 : 38));
+
+      const isThickBillow = index % 3 === 0;
+      const isThinTendril = index % 3 === 2;
+      const baseX =
+        side < 0
+          ? frameLeft + (isThickBillow ? 6 : -4) - Math.random() * (mobile ? 12 : 22)
+          : frameRight + (isThickBillow ? -6 : 4) + Math.random() * (mobile ? 12 : 22);
+      const startY = frameBottom - Math.random() * (frameH * 0.24);
+      const maxLife = (isThickBillow ? 190 : isThinTendril ? 145 : 170) + Math.floor(Math.random() * 60);
+      const life = preseed ? Math.floor(Math.random() * maxLife) : 0;
+
+      return {
+        side,
+        isThickBillow,
+        isThinTendril,
+        originX: baseX,
+        originY: startY,
+        frameH,
+        riseSpeed: (isThinTendril ? 1.25 : isThickBillow ? 0.8 : 1.02) + Math.random() * 0.35,
+        curlFreq: 0.02 + Math.random() * 0.018,
+        curlAmp: (isThickBillow ? 14 : isThinTendril ? 18 : 12) + Math.random() * 8,
+        curlPhase: Math.random() * Math.PI * 2,
+        outwardDrift: side * ((isThickBillow ? 0.14 : 0.22) + Math.random() * 0.16),
+        baseRadius: (isThickBillow ? 26 : isThinTendril ? 12 : 19) * (mobile ? 0.8 : 1),
+        rot: (Math.random() - 0.5) * 0.7,
+        vRot: side * (0.004 + Math.random() * 0.008),
+        life,
+        maxLife
+      };
+    };
+
+    const createEmber = (preseed = false) => {
+      const mobile = isMobile();
+      const padX = mobile ? 28 : 52;
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const x =
+        side < 0
+          ? padX - Math.random() * (mobile ? 18 : 34)
+          : sw - padX + Math.random() * (mobile ? 18 : 34);
+      const maxLife = 95 + Math.floor(Math.random() * 65);
+      return {
+        side,
+        x,
+        y: preseed ? sh * (0.18 + Math.random() * 0.76) : sh - 18 - Math.random() * 70,
+        vx: side * (0.08 + Math.random() * 0.16),
+        vy: -(0.75 + Math.random() * 0.85),
+        size: 1.2 + Math.random() * 1.5,
+        phase: Math.random() * Math.PI * 2,
+        life: preseed ? Math.floor(Math.random() * maxLife) : 0,
+        maxLife
+      };
+    };
+
+    const initSmokePools = () => {
+      if (!ctx || sw <= 0 || sh <= 0) return;
+      const mobile = isMobile();
+      const perSide = mobile ? 6 : 9;
+      plumes = [];
+      for (let i = 0; i < perSide; i += 1) {
+        plumes.push(createPlume(-1, i, true));
+        plumes.push(createPlume(1, i, true));
+      }
+      const emberCount = mobile ? 5 : 12;
+      embers = Array.from({ length: emberCount }, () => createEmber(true));
+    };
+
+    const drawSmokeFrame = (advance = true) => {
+      if (!ctx || sw <= 0 || sh <= 0) return;
+      const isLight = document.documentElement.dataset.theme === 'light';
+      const mobile = isMobile();
+      const padX = mobile ? 28 : 52;
+      const padBottom = mobile ? 18 : 24;
+
+      if (advance) {
+        leftBoost += (targetLeftBoost - leftBoost) * 0.08;
+        rightBoost += (targetRightBoost - rightBoost) * 0.08;
+      }
+
+      ctx.clearRect(0, 0, sw, sh);
+
+      // 1. Thick base vapor pooled at lower-left & lower-right corners behind the frame
+      const pools = [
+        { x: padX + 8, y: sh - padBottom - 16, r: mobile ? 58 : 78, boost: leftBoost },
+        { x: sw - padX - 8, y: sh - padBottom - 16, r: mobile ? 58 : 78, boost: rightBoost },
+        { x: sw * 0.5, y: sh - padBottom + 4, r: mobile ? 66 : 86, boost: (leftBoost + rightBoost) * 0.5 }
+      ];
+
+      for (const pool of pools) {
+        const g = ctx.createRadialGradient(pool.x, pool.y, 4, pool.x, pool.y, pool.r);
+        if (isLight) {
+          g.addColorStop(0, `rgba(92, 114, 138, ${(0.34 + pool.boost * 0.14).toFixed(3)})`);
+          g.addColorStop(0.55, `rgba(130, 154, 178, ${(0.18 + pool.boost * 0.08).toFixed(3)})`);
+          g.addColorStop(1, 'rgba(130, 154, 178, 0)');
+        } else {
+          g.addColorStop(0, `rgba(14, 34, 68, ${(0.72 + pool.boost * 0.18).toFixed(3)})`);
+          g.addColorStop(0.5, `rgba(42, 102, 210, ${(0.3 + pool.boost * 0.14).toFixed(3)})`);
+          g.addColorStop(1, 'rgba(10, 22, 46, 0)');
+        }
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(pool.x, pool.y, pool.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 2. Asymmetric rolling cold-smoke plumes & tapered upper tendrils on both sides
+      for (let i = 0; i < plumes.length; i += 1) {
+        const p = plumes[i];
+        const sideBoost = p.side < 0 ? leftBoost : rightBoost;
+        if (advance) {
+          p.life += 1 + sideBoost * 0.35;
+          if (p.life >= p.maxLife) {
+            plumes[i] = createPlume(p.side, i, false);
+            continue;
+          }
+        }
+
+        const t = p.life / p.maxLife;
+        // Fade in quickly from bottom pool, stay vivid along mid-sides, dissolve near top
+        const alphaEnv =
+          t < 0.16
+            ? t / 0.16
+            : t > 0.72
+            ? Math.max(0, 1 - (t - 0.72) / 0.28)
+            : 1;
+
+        const riseDist = p.life * p.riseSpeed;
+        const y = p.originY - riseDist;
+        const curl = Math.sin(p.life * p.curlFreq + p.curlPhase) * p.curlAmp * (0.45 + t * 0.75);
+        const x = p.originX + curl + p.outwardDrift * p.life * 0.32;
+
+        // Billow expands slightly near shoulders then stretches into a slender upper wisp
+        const rx = p.baseRadius * (t < 0.45 ? 0.78 + t * 0.75 : Math.max(0.32, 1.12 - (t - 0.45) * 1.15));
+        const ry = p.baseRadius * (p.isThinTendril ? 1.85 + t * 0.75 : 1.35 + t * 0.6);
+        const rot = p.rot + p.vRot * p.life + Math.cos(p.life * p.curlFreq + p.curlPhase) * 0.22;
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rot);
+
+        // Dark/mist volumetric smoke body (distinct silhouette even in still frame)
+        const bodyGrad = ctx.createRadialGradient(0, 0, rx * 0.12, 0, 0, Math.max(rx, ry));
+        if (isLight) {
+          const coreA = (0.34 + sideBoost * 0.14) * alphaEnv;
+          bodyGrad.addColorStop(0, `rgba(98, 120, 144, ${coreA.toFixed(3)})`);
+          bodyGrad.addColorStop(0.55, `rgba(148, 170, 192, ${(coreA * 0.62).toFixed(3)})`);
+          bodyGrad.addColorStop(1, 'rgba(180, 198, 214, 0)');
+        } else {
+          const coreA = (0.64 + sideBoost * 0.18) * alphaEnv;
+          bodyGrad.addColorStop(0, `rgba(9, 20, 42, ${coreA.toFixed(3)})`);
+          bodyGrad.addColorStop(0.52, `rgba(28, 72, 152, ${(coreA * 0.65).toFixed(3)})`);
+          bodyGrad.addColorStop(1, 'rgba(16, 44, 96, 0)');
+        }
+
+        ctx.fillStyle = bodyGrad;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crisp rim-lit crescent edge along the outer curl so smoke folds read sharply
+        const rimAlpha = (isLight ? 0.56 : 0.48) * alphaEnv * (1 + sideBoost * 0.55);
+        ctx.strokeStyle = isLight
+          ? `rgba(255, 250, 240, ${Math.min(0.88, rimAlpha).toFixed(3)})`
+          : `rgba(156, 218, 255, ${Math.min(0.85, rimAlpha).toFixed(3)})`;
+        ctx.lineWidth = p.isThinTendril ? 1.15 : 1.55;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        const startAng = p.side < 0 ? Math.PI * 0.68 : -Math.PI * 0.32;
+        const endAng = p.side < 0 ? Math.PI * 1.38 : Math.PI * 0.38;
+        ctx.ellipse(p.side * rx * 0.16, -ry * 0.08, rx * 0.78, ry * 0.78, 0, startAng, endAng);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      // 3. Updraft embers carried in the smoke current
+      for (let i = 0; i < embers.length; i += 1) {
+        const e = embers[i];
+        const sideBoost = e.side < 0 ? leftBoost : rightBoost;
+        if (advance) {
+          e.life += 1;
+          e.phase += 0.06;
+          e.x += e.vx + Math.sin(e.phase) * 0.25;
+          e.y += e.vy * (1 + sideBoost * 0.35);
+          if (e.life >= e.maxLife || e.y < 8) {
+            embers[i] = createEmber(false);
+            continue;
+          }
+        }
+        const progress = e.life / e.maxLife;
+        const a = (progress < 0.2 ? progress / 0.2 : 1 - (progress - 0.2) / 0.8) * (0.65 + sideBoost * 0.3);
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, a));
+        ctx.fillStyle = isLight ? '#fff8eb' : '#d8f0ff';
+        ctx.beginPath();
+        ctx.arc(e.x, e.y, e.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    };
+
+    const resizeSmoke = () => {
+      if (!smokeCanvas || !ctx) return;
+      const rect = smokeCanvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      sw = rect.width;
+      sh = rect.height;
+      smokeCanvas.width = Math.floor(sw * dpr);
+      smokeCanvas.height = Math.floor(sh * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      initSmokePools();
+      drawSmokeFrame(false);
+    };
+
+    const smokeLoop = () => {
+      if (!smokeRunning) return;
+      drawSmokeFrame(true);
+      smokeRaf = requestAnimationFrame(smokeLoop);
+    };
 
     const syncPauseState = () => {
-      stage.classList.toggle('is-paused', document.hidden || !inViewport);
+      const shouldPause = document.hidden || !inViewport;
+      stage.classList.toggle('is-paused', shouldPause);
+      if (shouldPause || reducedMotion) {
+        smokeRunning = false;
+        if (smokeRaf) cancelAnimationFrame(smokeRaf);
+        smokeRaf = 0;
+        if (reducedMotion && inViewport) drawSmokeFrame(false);
+      } else if (!smokeRunning && ctx) {
+        if (sw <= 0) resizeSmoke();
+        smokeRunning = true;
+        smokeRaf = requestAnimationFrame(smokeLoop);
+      }
     };
 
     const obs = new IntersectionObserver(
@@ -3746,14 +4002,18 @@
           }
         });
       },
-      { threshold: 0.18 }
+      { threshold: 0.14 }
     );
     obs.observe(stage);
 
+    window.addEventListener('resize', resizeSmoke, { passive: true });
     document.addEventListener('visibilitychange', syncPauseState);
-    syncPauseState();
+    requestAnimationFrame(() => {
+      resizeSmoke();
+      syncPauseState();
+    });
 
-    // Pointer-responsive rim flow + 300ms dwell wave + subtle ±3px aura parallax (desktop fine pointer only)
+    // Pointer-responsive rim flow + side smoke boost + 300ms dwell wave (desktop fine pointer only)
     if (!supportsFineHover || reducedMotion) return;
 
     let targetX = 0.5;
@@ -3788,7 +4048,6 @@
       stage.style.setProperty('--pa-mx', `${(curX * 100).toFixed(1)}%`);
       stage.style.setProperty('--pa-my', `${(curY * 100).toFixed(1)}%`);
 
-      // Subtle 2-3.5px parallax strictly on outer aura layer (photo & text remain rock steady)
       const shiftX = hovering ? (curX - 0.5) * 6.5 : 0;
       const shiftY = hovering ? (curY - 0.5) * 6.5 : 0;
       stage.style.setProperty('--pa-shift-x', `${shiftX.toFixed(2)}px`);
@@ -3806,12 +4065,18 @@
       }
     };
 
+    const updateSideBoost = (normX) => {
+      targetLeftBoost = Math.max(0, 1 - normX * 1.5);
+      targetRightBoost = Math.max(0, (normX - 0.33) * 1.5);
+    };
+
     stage.addEventListener('pointerenter', (event) => {
       const rect = stage.getBoundingClientRect();
       targetX = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
       targetY = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
       hovering = true;
       waveFiredThisEntry = false;
+      updateSideBoost(targetX);
       stage.style.setProperty('--pa-pointer-alpha', '1');
       ensureLoop();
 
@@ -3826,6 +4091,7 @@
         const rect = stage.getBoundingClientRect();
         targetX = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
         targetY = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+        updateSideBoost(targetX);
         ensureLoop();
       },
       { passive: true }
@@ -3833,6 +4099,8 @@
 
     stage.addEventListener('pointerleave', () => {
       hovering = false;
+      targetLeftBoost = 0;
+      targetRightBoost = 0;
       window.clearTimeout(dwellTimer);
       dwellTimer = 0;
       stage.style.setProperty('--pa-pointer-alpha', '0');

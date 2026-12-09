@@ -11,7 +11,10 @@
   <meta property="og:url" content="https://portofoliokul.vercel.app/" />
   <meta property="og:image" content="https://portofoliokul.vercel.app/assets/og-cover.svg" />
   <title>Dwi Raffikul Rahman — Junior Web Developer</title>
-  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="icon" href="assets/favicon-kul.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-kul-32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-kul-16.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/favicon-kul-192.png" />
   <link rel="manifest" href="site.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -347,12 +350,10 @@
 
           <div class="about-portrait reveal" data-delay="90">
             <div class="portrait-aura-stage" id="about-portrait-stage">
-              <!-- Outer breathing cobalt aura & rising energy streams (behind frame) -->
+              <!-- Outer breathing cobalt aura & volumetric rolling smoke canvas (behind frame) -->
               <div class="portrait-aura-layer" aria-hidden="true">
                 <div class="portrait-aura-base"></div>
-                <span class="portrait-stream stream-l1"></span>
-                <span class="portrait-stream stream-l2"></span>
-                <span class="portrait-stream stream-r1"></span>
+                <canvas class="portrait-smoke-canvas" id="portrait-smoke-canvas"></canvas>
               </div>
 
               <!-- Rising micro-shards & energy particles near frame edges -->
@@ -651,7 +652,7 @@
     <div class="container">
       <div class="footer-top">
         <div class="footer-brand">
-          <a class="footer-logo" href="#beranda"><span>&gt;_</span> Dwi.dev</a>
+          <a class="footer-logo" href="#beranda"><span>&gt;_</span> Kul.dev</a>
           <p>Membangun aplikasi web yang rapi, aman, dan terstruktur dengan fokus pada Laravel dan PHP.</p>
         </div>
 

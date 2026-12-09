@@ -4515,3 +4515,24 @@ html:not([data-theme="light"]) .id-card-front {
     }
   }
 }
+
+
+/* =========================================================
+   ABOUT PORTRAIT: VOLUMETRIC ROLLING COLD SMOKE CANVAS
+   ========================================================= */
+#tentang .portrait-smoke-canvas {
+  position: absolute;
+  inset: -38px -52px -24px -52px;
+  width: calc(100% + 104px);
+  height: calc(100% + 62px);
+  pointer-events: none;
+  z-index: 1;
+}
+
+@media (max-width: 760px) {
+  #tentang .portrait-smoke-canvas {
+    inset: -26px -28px -18px -28px;
+    width: calc(100% + 56px);
+    height: calc(100% + 44px);
+  }
+}
