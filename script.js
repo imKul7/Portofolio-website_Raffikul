@@ -3265,6 +3265,128 @@
   };
 
   /* =========================================================
+     3C. ABOUT PORTRAIT ANIME AURA (POINTER FLOW, 300MS WAVE, VIEWPORT PAUSE)
+     ========================================================= */
+  const initAboutPortraitAura = () => {
+    const stage = document.getElementById('about-portrait-stage');
+    const waveEl = document.getElementById('portrait-hover-wave');
+    if (!stage) return;
+
+    let inViewport = false;
+    let hasIgnited = false;
+
+    const syncPauseState = () => {
+      stage.classList.toggle('is-paused', document.hidden || !inViewport);
+    };
+
+    const obs = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          inViewport = entry.isIntersecting;
+          syncPauseState();
+
+          if (inViewport && !hasIgnited && !reducedMotion) {
+            hasIgnited = true;
+            stage.classList.add('is-igniting');
+            window.setTimeout(() => stage.classList.remove('is-igniting'), 1050);
+          }
+        });
+      },
+      { threshold: 0.18 }
+    );
+    obs.observe(stage);
+
+    document.addEventListener('visibilitychange', syncPauseState);
+    syncPauseState();
+
+    // Pointer-responsive rim flow + 300ms dwell wave + subtle ±3px aura parallax (desktop fine pointer only)
+    if (!supportsFineHover || reducedMotion) return;
+
+    let targetX = 0.5;
+    let targetY = 0.5;
+    let curX = 0.5;
+    let curY = 0.5;
+    let hovering = false;
+    let rafId = 0;
+    let dwellTimer = 0;
+    let waveFiredThisEntry = false;
+
+    const triggerDwellWave = () => {
+      if (!waveEl || waveFiredThisEntry || !hovering) return;
+      waveFiredThisEntry = true;
+      const cornerX = targetX < 0.5 ? '0%' : '100%';
+      const cornerY = targetY < 0.5 ? '0%' : '100%';
+      waveEl.style.setProperty('--wave-x', cornerX);
+      waveEl.style.setProperty('--wave-y', cornerY);
+      waveEl.classList.remove('is-pulsing');
+      void waveEl.offsetWidth;
+      waveEl.classList.add('is-pulsing');
+    };
+
+    const tick = () => {
+      rafId = 0;
+      const goalX = hovering ? targetX : 0.5;
+      const goalY = hovering ? targetY : 0.5;
+
+      curX += (goalX - curX) * 0.14;
+      curY += (goalY - curY) * 0.14;
+
+      stage.style.setProperty('--pa-mx', `${(curX * 100).toFixed(1)}%`);
+      stage.style.setProperty('--pa-my', `${(curY * 100).toFixed(1)}%`);
+
+      // Subtle 2-3.5px parallax strictly on outer aura layer (photo & text remain rock steady)
+      const shiftX = hovering ? (curX - 0.5) * 6.5 : 0;
+      const shiftY = hovering ? (curY - 0.5) * 6.5 : 0;
+      stage.style.setProperty('--pa-shift-x', `${shiftX.toFixed(2)}px`);
+      stage.style.setProperty('--pa-shift-y', `${shiftY.toFixed(2)}px`);
+
+      const dist = Math.hypot(goalX - curX, goalY - curY);
+      if (hovering || dist > 0.004) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const ensureLoop = () => {
+      if (!rafId && !document.hidden) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    stage.addEventListener('pointerenter', (event) => {
+      const rect = stage.getBoundingClientRect();
+      targetX = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+      targetY = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+      hovering = true;
+      waveFiredThisEntry = false;
+      stage.style.setProperty('--pa-pointer-alpha', '1');
+      ensureLoop();
+
+      window.clearTimeout(dwellTimer);
+      dwellTimer = window.setTimeout(triggerDwellWave, 300);
+    });
+
+    stage.addEventListener(
+      'pointermove',
+      (event) => {
+        if (!hovering) return;
+        const rect = stage.getBoundingClientRect();
+        targetX = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+        targetY = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+        ensureLoop();
+      },
+      { passive: true }
+    );
+
+    stage.addEventListener('pointerleave', () => {
+      hovering = false;
+      window.clearTimeout(dwellTimer);
+      dwellTimer = 0;
+      stage.style.setProperty('--pa-pointer-alpha', '0');
+      ensureLoop();
+    });
+  };
+
+  /* =========================================================
      INIT ALL
      ========================================================= */
   const yearEl = document.getElementById('year');
@@ -3275,6 +3397,7 @@
   initParticlesAndMeteors();
   initMorningScene();
   initThemeController();
+  initAboutPortraitAura();
   initLanyardCard();
   initCursorLighting();
   initTypingRole();

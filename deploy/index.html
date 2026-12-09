@@ -317,15 +317,57 @@
           </div>
 
           <div class="about-portrait reveal" data-delay="90">
-            <div class="portrait-frame">
-              <img
-                src="assets/foto-dwi.jpg"
-                alt="Potret Dwi Raffikul Rahman"
-                width="480"
-                height="600"
-                loading="lazy"
-                decoding="async"
-              />
+            <div class="portrait-aura-stage" id="about-portrait-stage">
+              <!-- Outer breathing cobalt aura & rising energy streams (behind frame) -->
+              <div class="portrait-aura-layer" aria-hidden="true">
+                <div class="portrait-aura-base"></div>
+                <span class="portrait-stream stream-l1"></span>
+                <span class="portrait-stream stream-l2"></span>
+                <span class="portrait-stream stream-r1"></span>
+              </div>
+
+              <!-- Rising micro-shards & energy particles near frame edges -->
+              <div class="portrait-particles" aria-hidden="true">
+                <span class="p-shard p-s1"></span>
+                <span class="p-shard p-s2"></span>
+                <span class="p-shard p-s3"></span>
+                <span class="p-shard p-s4"></span>
+                <span class="p-shard p-s5"></span>
+                <span class="p-shard p-s6"></span>
+                <span class="p-shard p-s7 p-desktop-only"></span>
+                <span class="p-shard p-s8 p-desktop-only"></span>
+                <span class="p-shard p-s9 p-desktop-only"></span>
+                <span class="p-shard p-s10 p-desktop-only"></span>
+                <span class="p-shard p-s11 p-desktop-only"></span>
+              </div>
+
+              <!-- Inner clipped photo frame (gunmetal outer bezel + silver inner line + directional rim) -->
+              <div class="portrait-frame">
+                <img
+                  src="assets/foto-dwi.jpg"
+                  alt="Potret Dwi Raffikul Rahman"
+                  width="480"
+                  height="600"
+                  loading="lazy"
+                  decoding="async"
+                />
+                <span class="portrait-rim-sheen" aria-hidden="true"></span>
+                <span class="portrait-hover-wave" id="portrait-hover-wave" aria-hidden="true"></span>
+              </div>
+
+              <!-- Anime streak + linked corner spark + tapered corner slashes (outside radius) -->
+              <div class="portrait-ornaments" aria-hidden="true">
+                <span class="portrait-streak"></span>
+                <span class="portrait-corner-spark"></span>
+                <svg class="portrait-corner portrait-corner-tl" viewBox="0 0 64 64" focusable="false">
+                  <path d="M56,9 L24,9 C14.5,9 9,14.5 9,24 L9,56" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+                  <path d="M58,5 L23,5 C12.2,5 5,12.2 5,23 L5,58" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" opacity="0.55" />
+                </svg>
+                <svg class="portrait-corner portrait-corner-br" viewBox="0 0 64 64" focusable="false">
+                  <path d="M8,55 L40,55 C49.5,55 55,49.5 55,40 L55,8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+                  <path d="M6,59 L41,59 C51.8,59 59,51.8 59,41 L59,6" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" opacity="0.55" />
+                </svg>
+              </div>
             </div>
           </div>
 
