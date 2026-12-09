@@ -427,6 +427,8 @@
   let navigateToSection = () => {};
   let prepareProjectContactDraft = () => {};
   let mountBmcSimulation = () => {};
+  let setNightEngineActive = () => {};
+  let setMorningEngineActive = () => {};
 
   /* =========================================================
      1. PRELOADER (00:00 - 00:04)
@@ -730,8 +732,10 @@
       rafId = requestAnimationFrame(frame);
     };
 
+    let nightDesired = (document.documentElement.dataset.theme || 'dark') !== 'light';
+
     const start = () => {
-      if (reducedMotion || isRunning || document.hidden) return;
+      if (reducedMotion || isRunning || document.hidden || !nightDesired) return;
       isRunning = true;
       rafId = requestAnimationFrame(frame);
     };
@@ -742,12 +746,34 @@
       rafId = 0;
     };
 
+    setNightEngineActive = (active, { resetMeteors = false } = {}) => {
+      nightDesired = Boolean(active);
+      if (nightDesired) {
+        if (resetMeteors) {
+          const targetMeteors = isMobile() ? 4 : 7;
+          meteors = Array.from({ length: targetMeteors }, (_, idx) => {
+            const m = createMeteor(true);
+            // First meteor enters shortly after sky finishes darkening
+            m.delay = idx === 0 ? 32 : 55 + idx * 24;
+            return m;
+          });
+        }
+        if (reducedMotion) {
+          drawStatic();
+        } else {
+          start();
+        }
+      } else {
+        stop();
+      }
+    };
+
     resize();
     window.addEventListener('resize', resize, { passive: true });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         stop();
-      } else if (!reducedMotion) {
+      } else if (nightDesired && !reducedMotion) {
         start();
       }
     });
@@ -755,8 +781,584 @@
     onHeroReady(() => {
       const heroTitle = document.querySelector('.noir-hero');
       if (heroTitle) heroTitle.classList.add('noir-revealed');
-      if (!reducedMotion) start();
+      if (nightDesired && !reducedMotion) start();
     });
+  };
+
+  /* =========================================================
+     2B. LIVING MORNING MOUNTAIN SCENE (CLOUDS, LEAVES, BIRD)
+     ========================================================= */
+  const initMorningScene = () => {
+    const stage = document.getElementById('morning-stage');
+    const canvas = document.getElementById('morning-canvas');
+    const branchEl = document.getElementById('morning-branch');
+    if (!stage || !canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let width = 0;
+    let height = 0;
+    let clouds = [];
+    let leaves = [];
+    let bird = null;
+    let rafId = 0;
+    let isRunning = false;
+    let morningDesired = document.documentElement.dataset.theme === 'light';
+    let nextLeafGustAt = 0;
+    let nextBirdAt = 0;
+    let pointerX = -9999;
+    let pointerY = -9999;
+    let pointerActive = false;
+
+    const isMobile = () => width <= 760;
+
+    const updateScrollSoftness = () => {
+      const vh = Math.max(1, window.innerHeight);
+      const ratio = Math.min(1, window.scrollY / (vh * 0.85));
+      // Full vividness in Hero, softer calm backdrop in Tentang/Portofolio/Kontak
+      const fade = 1 - ratio * 0.56;
+      stage.style.setProperty('--scene-scroll-fade', fade.toFixed(3));
+    };
+
+    const initClouds = () => {
+      const mobile = isMobile();
+      const specs = mobile
+        ? [
+            { x: 0.14, y: 0.14, scale: 0.82, speed: 0.14, alpha: 0.66 },
+            { x: 0.58, y: 0.22, scale: 0.68, speed: 0.1, alpha: 0.54 },
+            { x: 0.86, y: 0.12, scale: 0.74, speed: 0.16, alpha: 0.58 }
+          ]
+        : [
+            { x: 0.12, y: 0.13, scale: 1.05, speed: 0.16, alpha: 0.68 },
+            { x: 0.36, y: 0.22, scale: 0.82, speed: 0.11, alpha: 0.52 },
+            { x: 0.62, y: 0.14, scale: 0.96, speed: 0.14, alpha: 0.62 },
+            { x: 0.84, y: 0.26, scale: 0.76, speed: 0.12, alpha: 0.48 },
+            { x: 0.24, y: 0.34, scale: 0.7, speed: 0.09, alpha: 0.4 }
+          ];
+      clouds = specs.map((s) => ({
+        x: s.x * width,
+        y: s.y * height,
+        scale: s.scale,
+        speed: s.speed,
+        alpha: s.alpha,
+        pushX: 0,
+        gustBoost: 0
+      }));
+    };
+
+    const drawCloud = (c) => {
+      ctx.save();
+      ctx.translate(c.x + c.pushX, c.y);
+      ctx.scale(c.scale, c.scale);
+      ctx.fillStyle = `rgba(255, 253, 249, ${c.alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(-34, 8, 22, 0, Math.PI * 2);
+      ctx.arc(-8, -2, 30, 0, Math.PI * 2);
+      ctx.arc(24, 4, 25, 0, Math.PI * 2);
+      ctx.arc(48, 12, 16, 0, Math.PI * 2);
+      ctx.arc(-52, 14, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+
+    const spawnLeafGust = (now) => {
+      const count = isMobile() ? 1 + Math.floor(Math.random() * 2) : 2 + Math.floor(Math.random() * 2);
+      const fromRight = Math.random() < 0.72;
+      for (let i = 0; i < count; i += 1) {
+        leaves.push({
+          x: fromRight ? width + 24 + i * 38 : -24 - i * 38,
+          y: height * (0.08 + Math.random() * 0.28) + i * 16,
+          vx: (fromRight ? -1 : 1) * (0.95 + Math.random() * 0.65),
+          vy: 0.42 + Math.random() * 0.38,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.045,
+          phase: Math.random() * Math.PI * 2,
+          size: 5 + Math.random() * 3,
+          tone: i % 2 === 0 ? '#5c8478' : '#7a9e7e',
+          alpha: 0.78
+        });
+      }
+      // Asynchronous cadence distinct from bird
+      nextLeafGustAt = now + (isMobile() ? 10500 : 7500) + Math.random() * 5500;
+    };
+
+    const drawLeaf = (l) => {
+      ctx.save();
+      ctx.translate(l.x, l.y);
+      ctx.rotate(l.rot);
+      ctx.fillStyle = l.tone;
+      ctx.globalAlpha = l.alpha;
+      ctx.beginPath();
+      ctx.moveTo(-l.size, 0);
+      ctx.quadraticCurveTo(0, -l.size * 0.72, l.size, 0);
+      ctx.quadraticCurveTo(0, l.size * 0.72, -l.size, 0);
+      ctx.fill();
+      ctx.restore();
+    };
+
+    const getBranchPerchPoint = () => {
+      if (!branchEl || width < 820) return null;
+      const rect = branchEl.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      // Tip of branch path ends near viewBox (54, 100) out of (260, 150)
+      return {
+        x: rect.left + rect.width * (58 / 260),
+        y: rect.top + rect.height * (98 / 150)
+      };
+    };
+
+    const spawnBird = (now) => {
+      const perch = getBranchPerchPoint();
+      if (perch) {
+        bird = {
+          mode: 'perch-story',
+          phase: 'arrive',
+          t: 0,
+          x: width + 28,
+          y: Math.max(48, perch.y - 72),
+          startX: width + 28,
+          startY: Math.max(48, perch.y - 72),
+          perchX: perch.x,
+          perchY: perch.y,
+          wingPhase: 0,
+          facingLeft: true,
+          perchUntil: 0
+        };
+      } else {
+        // Narrow viewport without branch: clean cross-sky flight
+        const startY = height * (0.14 + Math.random() * 0.16);
+        bird = {
+          mode: 'flyby',
+          x: width + 24,
+          y: startY,
+          vx: -1.65,
+          vy: -0.14,
+          wingPhase: 0,
+          facingLeft: true
+        };
+      }
+      nextBirdAt = now + 15000 + Math.random() * 9000;
+    };
+
+    const drawBird = (b, now) => {
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      if (!b.facingLeft) ctx.scale(-1, 1);
+
+      const isPerched = b.mode === 'perch-story' && b.phase === 'perch';
+      ctx.fillStyle = '#273c4b';
+      ctx.strokeStyle = '#273c4b';
+
+      if (isPerched) {
+        // Tiny feet gripping the branch tip at (0, 0)
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-2, -4);
+        ctx.lineTo(-2, 0);
+        ctx.moveTo(2, -4);
+        ctx.lineTo(2, 0);
+        ctx.stroke();
+
+        // Compact perched body & folded wing
+        const headBob = Math.sin(now * 0.004) * 0.8;
+        ctx.beginPath();
+        ctx.ellipse(0, -8, 7.5, 4.6, -0.22, 0, Math.PI * 2);
+        ctx.fill();
+        // Tail
+        ctx.beginPath();
+        ctx.moveTo(6, -7);
+        ctx.lineTo(13, -3.5);
+        ctx.lineTo(12, -1.5);
+        ctx.lineTo(5, -5.5);
+        ctx.closePath();
+        ctx.fill();
+        // Head & beak
+        ctx.beginPath();
+        ctx.arc(-6.2, -11.8 + headBob, 3.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-9, -12 + headBob);
+        ctx.lineTo(-12.2, -11.2 + headBob);
+        ctx.lineTo(-9, -10.5 + headBob);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // In-flight silhouette with gentle flapping or gliding wings
+        const flap =
+          b.phase === 'glide'
+            ? -2.5
+            : Math.sin(b.wingPhase) * 7.5;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 6.8, 3.2, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(-6.4, -1.5, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-1, -1);
+        ctx.quadraticCurveTo(2, -7 + flap, 9, -4 + flap);
+        ctx.moveTo(1, 0);
+        ctx.quadraticCurveTo(4, -5 + flap * 0.7, 10, -2 + flap * 0.7);
+        ctx.stroke();
+      }
+      ctx.restore();
+    };
+
+    const drawStatic = () => {
+      ctx.clearRect(0, 0, width, height);
+      clouds.forEach(drawCloud);
+    };
+
+    const frame = (now) => {
+      if (!isRunning) return;
+      ctx.clearRect(0, 0, width, height);
+
+      // 1. Clouds (gentle drift + soft desktop pointer yield + wind-gust coupling)
+      for (const c of clouds) {
+        c.x -= c.speed + c.gustBoost;
+        c.gustBoost *= 0.96;
+        if (c.x < -120) c.x = width + 110;
+
+        let targetPush = 0;
+        if (supportsFineHover && pointerActive) {
+          const dx = c.x - pointerX;
+          const dy = c.y - pointerY;
+          const dist = Math.hypot(dx, dy);
+          if (dist < 165) {
+            const strength = (1 - dist / 165) * 26;
+            targetPush = dx >= 0 ? strength : -strength;
+          }
+        }
+        c.pushX += (targetPush - c.pushX) * 0.06;
+        drawCloud(c);
+      }
+
+      // 2. Coupled wind gust leaves
+      if (now >= nextLeafGustAt && leaves.length < 4) {
+        spawnLeafGust(now);
+      }
+
+      for (let i = leaves.length - 1; i >= 0; i -= 1) {
+        const l = leaves[i];
+        l.phase += 0.045;
+        l.x += l.vx + Math.sin(l.phase) * 0.35;
+        l.y += l.vy + Math.cos(l.phase * 0.8) * 0.18;
+        l.rot += l.vRot;
+
+        // Subtle wind coupling: nearby cloud accelerates gently when leaf passes
+        for (const c of clouds) {
+          if (Math.hypot(c.x - l.x, c.y - l.y) < 180) {
+            c.gustBoost = Math.min(0.45, c.gustBoost + 0.015);
+          }
+        }
+
+        drawLeaf(l);
+        if (l.y > height + 24 || l.x < -48 || l.x > width + 48) {
+          leaves.splice(i, 1);
+        }
+      }
+
+      // 3. Little bird (arrive -> glide -> perch -> depart)
+      if (!bird && now >= nextBirdAt) {
+        spawnBird(now);
+      }
+
+      if (bird) {
+        if (bird.mode === 'flyby') {
+          bird.x += bird.vx;
+          bird.y += bird.vy + Math.sin(now * 0.006) * 0.25;
+          bird.wingPhase += 0.26;
+          drawBird(bird, now);
+          if (bird.x < -40) bird = null;
+        } else {
+          if (bird.phase === 'arrive') {
+            bird.t = Math.min(1, bird.t + 0.014);
+            const ease = 1 - Math.pow(1 - bird.t, 3);
+            bird.x = bird.startX + (bird.perchX - bird.startX) * ease;
+            bird.y = bird.startY + (bird.perchY - bird.startY) * ease - Math.sin(bird.t * Math.PI) * 26;
+            bird.wingPhase += 0.32;
+            if (bird.t >= 0.72) bird.phase = 'glide';
+          } else if (bird.phase === 'glide') {
+            bird.t = Math.min(1, bird.t + 0.015);
+            const ease = 1 - Math.pow(1 - bird.t, 3);
+            bird.x = bird.startX + (bird.perchX - bird.startX) * ease;
+            bird.y = bird.startY + (bird.perchY - bird.startY) * ease;
+            if (bird.t >= 1) {
+              bird.phase = 'perch';
+              bird.x = bird.perchX;
+              bird.y = bird.perchY;
+              bird.perchUntil = now + 3400 + Math.random() * 1400;
+            }
+          } else if (bird.phase === 'perch') {
+            if (now >= bird.perchUntil) {
+              bird.phase = 'depart';
+              bird.vx = -2.2;
+              bird.vy = -1.15;
+            }
+          } else if (bird.phase === 'depart') {
+            bird.x += bird.vx;
+            bird.y += bird.vy;
+            bird.vx -= 0.025;
+            bird.wingPhase += 0.36;
+            if (bird.x < -48 || bird.y < -48) {
+              bird = null;
+            }
+          }
+          if (bird) drawBird(bird, now);
+        }
+      }
+
+      rafId = requestAnimationFrame(frame);
+    };
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      initClouds();
+      updateScrollSoftness();
+      if (morningDesired && reducedMotion) drawStatic();
+    };
+
+    const start = () => {
+      if (!morningDesired || document.hidden) return;
+      if (reducedMotion) {
+        drawStatic();
+        return;
+      }
+      if (isRunning) return;
+      const now = performance.now();
+      if (!nextLeafGustAt || nextLeafGustAt < now) nextLeafGustAt = now + 2600;
+      if (!nextBirdAt || nextBirdAt < now) nextBirdAt = now + 4200;
+      isRunning = true;
+      rafId = requestAnimationFrame(frame);
+    };
+
+    const stop = () => {
+      isRunning = false;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = 0;
+      leaves = [];
+      bird = null;
+    };
+
+    setMorningEngineActive = (active) => {
+      morningDesired = Boolean(active);
+      if (morningDesired) {
+        updateScrollSoftness();
+        start();
+      } else {
+        stop();
+        ctx.clearRect(0, 0, width, height);
+      }
+    };
+
+    if (supportsFineHover && !reducedMotion) {
+      window.addEventListener(
+        'pointermove',
+        (event) => {
+          pointerX = event.clientX;
+          pointerY = event.clientY;
+          pointerActive = true;
+        },
+        { passive: true }
+      );
+      window.addEventListener('pointerleave', () => {
+        pointerActive = false;
+      });
+    }
+
+    window.addEventListener('scroll', updateScrollSoftness, { passive: true });
+    window.addEventListener('resize', resize, { passive: true });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        stop();
+      } else if (morningDesired) {
+        start();
+      }
+    });
+
+    resize();
+    if (morningDesired) start();
+  };
+
+  /* =========================================================
+     2C. PULL-CORD LAMP SWITCH & SINGLE THEME SOURCE OF TRUTH
+     ========================================================= */
+  const initThemeController = () => {
+    const btn = document.getElementById('theme-lamp-btn');
+    const assembly = document.getElementById('lamp-assembly');
+    const cordLine = document.getElementById('lamp-cord-line');
+    const cordKnob = document.getElementById('lamp-cord-knob');
+    if (!btn) return;
+
+    const THEME_KEY = 'drr_theme';
+    const PULL_THRESHOLD = 24;
+    const MAX_PULL = 36;
+
+    let themeSeq = 0;
+    let phaseTimer = 0;
+    let currentTheme =
+      document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+
+    const updateButtonA11y = (theme) => {
+      const nextLabel =
+        theme === 'light' ? 'Aktifkan mode gelap' : 'Aktifkan mode terang';
+      btn.setAttribute('aria-label', nextLabel);
+    };
+
+    const triggerLampSway = () => {
+      if (!assembly || reducedMotion) return;
+      assembly.classList.remove('is-swaying');
+      void assembly.offsetWidth;
+      assembly.classList.add('is-swaying');
+    };
+
+    const setCordPull = (px) => {
+      const clamped = Math.max(0, Math.min(MAX_PULL, px));
+      if (cordLine) cordLine.setAttribute('y2', (44 + clamped).toFixed(1));
+      if (cordKnob) cordKnob.style.transform = `translateY(${clamped.toFixed(1)}px)`;
+      if (assembly && !reducedMotion) {
+        assembly.style.transform = clamped > 0 ? `rotate(${(clamped * 0.14).toFixed(2)}deg)` : '';
+      }
+    };
+
+    const applyTheme = (nextTheme, { persist = true, animate = true } = {}) => {
+      themeSeq += 1;
+      const seq = themeSeq;
+      window.clearTimeout(phaseTimer);
+
+      currentTheme = nextTheme === 'light' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = currentTheme;
+      updateButtonA11y(currentTheme);
+
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) {
+        meta.setAttribute('content', currentTheme === 'light' ? '#e7f0fa' : '#060912');
+      }
+
+      if (persist) {
+        try {
+          localStorage.setItem(THEME_KEY, currentTheme);
+        } catch (_) {}
+      }
+
+      if (currentTheme === 'light') {
+        // Choreographed Night -> Morning: stars fade, then morning wind begins
+        if (!animate || reducedMotion) {
+          setNightEngineActive(false);
+          setMorningEngineActive(true);
+        } else {
+          phaseTimer = window.setTimeout(() => {
+            if (seq !== themeSeq) return;
+            setNightEngineActive(false);
+            setMorningEngineActive(true);
+          }, 260);
+        }
+      } else {
+        // Choreographed Morning -> Night: morning stops, sky darkens, then stars & meteor return
+        setMorningEngineActive(false);
+        if (!animate || reducedMotion) {
+          setNightEngineActive(true, { resetMeteors: false });
+        } else {
+          phaseTimer = window.setTimeout(() => {
+            if (seq !== themeSeq) return;
+            setNightEngineActive(true, { resetMeteors: true });
+          }, 260);
+        }
+      }
+    };
+
+    const toggleTheme = () => {
+      const next = currentTheme === 'light' ? 'dark' : 'light';
+      applyTheme(next, { persist: true, animate: true });
+      triggerLampSway();
+    };
+
+    // Dual interaction: click/tap/keyboard OR pull-cord drag (24-36px)
+    // Guaranteed 1 physical action = 1 toggle (suppresses trailing click after drag)
+    let dragging = false;
+    let pointerId = null;
+    let startY = 0;
+    let pullY = 0;
+    let suppressClickUntil = 0;
+
+    btn.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 && event.pointerType === 'mouse') return;
+      dragging = true;
+      pointerId = event.pointerId;
+      startY = event.clientY;
+      pullY = 0;
+      if (btn.setPointerCapture) {
+        try {
+          btn.setPointerCapture(event.pointerId);
+        } catch (_) {}
+      }
+    });
+
+    btn.addEventListener('pointermove', (event) => {
+      if (!dragging || event.pointerId !== pointerId) return;
+      const dy = Math.max(0, event.clientY - startY);
+      // Smooth slight resistance near max pull
+      pullY = dy <= 28 ? dy : 28 + ((dy - 28) * 8) / (8 + (dy - 28));
+      setCordPull(pullY);
+    });
+
+    const endDrag = (event, cancelled = false) => {
+      if (!dragging || (pointerId !== null && event.pointerId !== pointerId)) return;
+      dragging = false;
+      if (btn.releasePointerCapture && pointerId !== null) {
+        try {
+          btn.releasePointerCapture(pointerId);
+        } catch (_) {}
+      }
+      pointerId = null;
+
+      const finalPull = pullY;
+      pullY = 0;
+      setCordPull(0);
+
+      if (cancelled) {
+        suppressClickUntil = performance.now() + 260;
+        return;
+      }
+
+      if (finalPull >= PULL_THRESHOLD) {
+        // Full pull toggles once and suppresses trailing synthetic click
+        suppressClickUntil = performance.now() + 280;
+        toggleTheme();
+      } else if (finalPull > 6) {
+        // Short pull cancels without toggling and suppresses trailing click
+        suppressClickUntil = performance.now() + 280;
+        triggerLampSway();
+      }
+      // If finalPull <= 6, allow normal click event to fire cleanly once
+    };
+
+    btn.addEventListener('pointerup', (e) => endDrag(e, false));
+    btn.addEventListener('pointercancel', (e) => endDrag(e, true));
+
+    btn.addEventListener('click', (event) => {
+      if (performance.now() < suppressClickUntil) {
+        event.preventDefault();
+        return;
+      }
+      // Subtle brief cord dip on click/Enter/Space
+      if (!reducedMotion) {
+        setCordPull(12);
+        window.setTimeout(() => setCordPull(0), 110);
+      }
+      toggleTheme();
+    });
+
+    // Initialize button label & active engine cleanly on page load
+    updateButtonA11y(currentTheme);
+    applyTheme(currentTheme, { persist: false, animate: false });
   };
 
   /* =========================================================
@@ -2671,6 +3273,8 @@
   renderCatalogAndStats();
   initProjectCardExperience();
   initParticlesAndMeteors();
+  initMorningScene();
+  initThemeController();
   initLanyardCard();
   initCursorLighting();
   initTypingRole();

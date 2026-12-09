@@ -17,7 +17,18 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Road+Rage&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
-  <script>document.documentElement.classList.add('js');</script>
+  <script>
+    document.documentElement.classList.add('js');
+    try {
+      var t = localStorage.getItem('drr_theme');
+      var theme = t === 'light' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = theme;
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', theme === 'light' ? '#e7f0fa' : '#060912');
+    } catch (_) {
+      document.documentElement.dataset.theme = 'dark';
+    }
+  </script>
 </head>
 <body id="top">
   <a class="skip-link" href="#main">Lewati ke konten utama</a>
@@ -35,24 +46,106 @@
     </div>
   </div>
 
-  <!-- Background lighting + aurora + meteor shower/starfield stage -->
-  <div class="bg-stage" aria-hidden="true">
-    <div class="bg-aurora"></div>
-    <div class="bg-glow bg-glow-left"></div>
-    <div class="bg-glow bg-glow-right"></div>
-    <div class="bg-spotlight"></div>
-    <canvas class="bg-particles" id="bg-particles"></canvas>
+  <!-- Dual-Atmosphere Background Stage (Night Sky <-> Morning Mountains) -->
+  <div class="bg-stage" id="bg-stage" aria-hidden="true">
+    <!-- Night Layer -->
+    <div class="night-stage" id="night-stage">
+      <div class="bg-aurora"></div>
+      <div class="bg-glow bg-glow-left"></div>
+      <div class="bg-glow bg-glow-right"></div>
+      <div class="bg-spotlight"></div>
+      <canvas class="bg-particles" id="bg-particles"></canvas>
+    </div>
+
+    <!-- Morning Mountain Layer (100% Local SVG + Canvas) -->
+    <div class="morning-stage" id="morning-stage">
+      <div class="morning-sky"></div>
+      <div class="morning-horizon"></div>
+      <div class="morning-sun"></div>
+
+      <svg class="mountain-svg" viewBox="0 0 1440 520" preserveAspectRatio="xMidYMax slice" focusable="false">
+        <defs>
+          <linearGradient id="mtn-far" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#b7cce0" stop-opacity="0.88" />
+            <stop offset="100%" stop-color="#dce7f2" stop-opacity="0.95" />
+          </linearGradient>
+          <linearGradient id="mtn-mid" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#87a6bf" stop-opacity="0.92" />
+            <stop offset="100%" stop-color="#b8cede" stop-opacity="0.96" />
+          </linearGradient>
+          <linearGradient id="mtn-near" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#587b90" stop-opacity="0.94" />
+            <stop offset="100%" stop-color="#84a4b6" stop-opacity="0.98" />
+          </linearGradient>
+          <linearGradient id="valley-mist" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#f7f2e8" stop-opacity="0" />
+            <stop offset="55%" stop-color="#f7f2e8" stop-opacity="0.62" />
+            <stop offset="100%" stop-color="#eaf1f8" stop-opacity="0.9" />
+          </linearGradient>
+        </defs>
+        <!-- Far continuous ridge -->
+        <path class="mtn-ridge mtn-ridge-far" fill="url(#mtn-far)" d="M0,315 C110,275 190,232 295,248 C395,263 470,214 585,204 C690,195 765,245 865,232 C970,218 1055,168 1175,188 C1285,206 1365,252 1440,238 L1440,520 L0,520 Z" />
+        <!-- Mid ridge -->
+        <path class="mtn-ridge mtn-ridge-mid" fill="url(#mtn-mid)" d="M0,362 C135,334 225,286 355,302 C480,318 550,270 675,274 C795,278 880,322 995,294 C1110,266 1210,224 1325,254 C1385,270 1418,286 1440,295 L1440,520 L0,520 Z" />
+        <!-- Soft valley mist between mid & near ridges -->
+        <rect class="mtn-mist-band" x="0" y="290" width="1440" height="170" fill="url(#valley-mist)" />
+        <!-- Near blue-green ridge -->
+        <path class="mtn-ridge mtn-ridge-near" fill="url(#mtn-near)" d="M0,418 C155,388 265,360 405,378 C545,396 645,342 785,356 C915,369 1015,402 1145,364 C1265,328 1355,340 1440,368 L1440,520 L0,520 Z" />
+      </svg>
+
+      <div class="morning-mist-layer"></div>
+
+      <!-- Subtle foreground branch silhouette on right for bird perch (desktop/tablet) -->
+      <svg class="morning-branch" id="morning-branch" viewBox="0 0 260 150" focusable="false">
+        <path d="M260,34 C224,42 186,54 146,72 C118,84 86,95 54,100" fill="none" stroke="#364f5e" stroke-width="4.2" stroke-linecap="round" />
+        <path d="M188,53 C172,39 156,31 138,28" fill="none" stroke="#364f5e" stroke-width="2.4" stroke-linecap="round" />
+        <path d="M132,77 C118,92 104,104 88,112" fill="none" stroke="#364f5e" stroke-width="2.1" stroke-linecap="round" />
+        <ellipse cx="134" cy="27" rx="9" ry="4" transform="rotate(-18 134 27)" fill="#4d736f" />
+        <ellipse cx="152" cy="34" rx="8" ry="3.6" transform="rotate(14 152 34)" fill="#5c847d" />
+        <ellipse cx="86" cy="113" rx="8" ry="3.5" transform="rotate(24 86 113)" fill="#4d736f" />
+      </svg>
+
+      <!-- Interactive clouds, drifting wind leaves, and animated bird -->
+      <canvas class="morning-canvas" id="morning-canvas"></canvas>
+    </div>
   </div>
 
-  <!-- Floating Capsule Navbar -->
+  <!-- Floating Capsule Navbar + Pull-Cord Lamp Theme Switch -->
   <header class="site-header" id="site-header">
-    <nav class="nav-capsule" id="nav-capsule" aria-label="Navigasi utama">
-      <span class="nav-indicator" id="nav-indicator" aria-hidden="true"></span>
-      <a class="nav-link active" href="#beranda" data-section="beranda" aria-current="location">Beranda</a>
-      <a class="nav-link" href="#tentang" data-section="tentang">Tentang</a>
-      <a class="nav-link" href="#portofolio" data-section="portofolio">Portofolio</a>
-      <a class="nav-link" href="#kontak" data-section="kontak">Kontak</a>
-    </nav>
+    <div class="nav-group">
+      <nav class="nav-capsule" id="nav-capsule" aria-label="Navigasi utama">
+        <span class="nav-indicator" id="nav-indicator" aria-hidden="true"></span>
+        <a class="nav-link active" href="#beranda" data-section="beranda" aria-current="location">Beranda</a>
+        <a class="nav-link" href="#tentang" data-section="tentang">Tentang</a>
+        <a class="nav-link" href="#portofolio" data-section="portofolio">Portofolio</a>
+        <a class="nav-link" href="#kontak" data-section="kontak">Kontak</a>
+      </nav>
+
+      <button
+        type="button"
+        class="theme-lamp-btn"
+        id="theme-lamp-btn"
+        aria-label="Aktifkan mode terang"
+        title="Klik atau tarik tali lampu untuk ganti tema"
+      >
+        <span class="lamp-assembly" id="lamp-assembly" aria-hidden="true">
+          <svg class="lamp-svg" viewBox="0 0 44 64" width="44" height="64" overflow="visible">
+            <!-- Top stem -->
+            <line class="lamp-stem" x1="22" y1="0" x2="22" y2="11" />
+            <!-- Warm inner shade glow (morning mode) -->
+            <ellipse class="lamp-warm-glow" cx="22" cy="26" rx="13" ry="6" />
+            <!-- Lamp bulb -->
+            <circle class="lamp-bulb" cx="22" cy="26" r="4.4" />
+            <!-- Pendant shade -->
+            <path class="lamp-shade" d="M16,11 L28,11 L36,24 C36,25.5 34.8,26.5 33,26.5 L11,26.5 C9.2,26.5 8,25.5 8,24 Z" />
+            <path class="lamp-shade-rim" d="M9.5,25.5 L34.5,25.5" />
+            <!-- Pull cord & teardrop knob (stretches dynamically on drag) -->
+            <line class="lamp-cord-line" id="lamp-cord-line" x1="30" y1="26.5" x2="30" y2="44" />
+            <path class="lamp-cord-knob" id="lamp-cord-knob" d="M30,43 C32.5,46 32.8,49.5 30,50.5 C27.2,49.5 27.5,46 30,43 Z" />
+          </svg>
+        </span>
+      </button>
+    </div>
   </header>
 
   <main id="main">
