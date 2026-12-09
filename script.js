@@ -420,8 +420,8 @@
 
   const heroReadyListeners = [];
   const onHeroReady = (fn) => heroReadyListeners.push(fn);
-  const triggerHeroReady = () => {
-    heroReadyListeners.forEach((fn) => fn());
+  const triggerHeroReady = (meta = {}) => {
+    heroReadyListeners.forEach((fn) => fn(meta));
   };
 
   let navigateToSection = () => {};
@@ -431,105 +431,322 @@
   let setMorningEngineActive = () => {};
   let clearClickFeedback = () => {};
   let triggerClickBurstAt = () => {};
+  const lanyardApi = {
+    prepareRestPose: null,
+    triggerLandingSwing: null
+  };
 
   /* =========================================================
-     1. PRELOADER (00:00 - 00:04)
+     1. OPENING CHOREOGRAPHY (1-100 -> PORTRAIT -> FLY TO ID CARD)
      ========================================================= */
   const preloader = document.getElementById('preloader');
   const preloaderValue = document.getElementById('preloader-value');
   const preloaderFill = document.getElementById('preloader-fill');
-
-  const finishPreloader = (instant = false) => {
-    if (!preloader) {
-      triggerHeroReady();
-      return;
-    }
-    if (instant) {
-      preloader.remove();
-      document.body.classList.remove('is-loading');
-      triggerHeroReady();
-      return;
-    }
-    if (preloaderValue) preloaderValue.textContent = '100';
-    if (preloaderFill) preloaderFill.style.width = '100%';
-    window.setTimeout(() => {
-      preloader.classList.add('is-done');
-      document.body.classList.remove('is-loading');
-      try {
-        sessionStorage.setItem('drr_preloader_seen', '1');
-      } catch (_) {}
-      triggerHeroReady();
-      window.setTimeout(() => preloader.remove(), 500);
-    }, 160);
-  };
+  const preloaderSkip = document.getElementById('preloader-skip');
+  const introPhotoFrame = document.getElementById('intro-photo-frame');
+  const introPhotoImg = document.getElementById('intro-photo-img');
+  const idPhotoFrame = document.getElementById('id-photo-frame');
 
   const initPreloader = () => {
-    const hash = window.location.hash;
-    const isDirectHash =
-      hash.startsWith('#proyek/') ||
-      hash === '#tentang' ||
-      hash === '#portofolio' ||
-      hash === '#kontak';
-    let alreadySeen = false;
-    try {
-      alreadySeen = sessionStorage.getItem('drr_preloader_seen') === '1';
-    } catch (_) {}
-
-    if (!preloader || reducedMotion || isDirectHash || alreadySeen) {
-      finishPreloader(true);
-      return;
-    }
-
-    document.body.classList.add('is-loading');
-    const criticalAssets = [
-      'assets/foto-dwi.jpg',
-      'assets/schoolsafe-landing.png',
-      'assets/studyflow-landing.png'
-    ];
-
-    let loadedCount = 0;
-    let targetPercent = 18;
-    let displayedPercent = 0;
-    let done = false;
-
-    const markOne = () => {
-      loadedCount += 1;
-      const ratio = loadedCount / criticalAssets.length;
-      targetPercent = Math.max(targetPercent, Math.round(25 + ratio * 75));
+    let finished = false;
+    let rafId = 0;
+    const timers = [];
+    const schedule = (fn, ms) => {
+      const id = window.setTimeout(fn, ms);
+      timers.push(id);
+      return id;
     };
 
-    criticalAssets.forEach((src) => {
-      const img = new Image();
-      img.onload = markOne;
-      img.onerror = markOne;
-      img.src = src;
-    });
-
-    const maxTimeout = window.setTimeout(() => {
-      targetPercent = 100;
-    }, 2000);
-
-    const tick = () => {
-      if (done) return;
-      if (document.readyState === 'complete' && loadedCount >= criticalAssets.length) {
-        targetPercent = 100;
+    const clearAllTimers = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
       }
-      const step = Math.max(1.4, (targetPercent - displayedPercent) * 0.18);
-      displayedPercent = Math.min(targetPercent, displayedPercent + step);
-      const rounded = Math.round(displayedPercent);
-      if (preloaderValue) preloaderValue.textContent = String(rounded);
-      if (preloaderFill) preloaderFill.style.width = `${rounded}%`;
+      while (timers.length) {
+        window.clearTimeout(timers.pop());
+      }
+    };
 
-      if (rounded >= 100) {
-        done = true;
-        window.clearTimeout(maxTimeout);
-        finishPreloader(false);
+    const cleanupAndReveal = ({ instant = false, fromLanding = false, markSeen = true } = {}) => {
+      if (finished) return;
+      finished = true;
+      clearAllTimers();
+
+      document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('resize', onViewportChange);
+      window.removeEventListener('orientationchange', onViewportChange);
+      if (preloaderSkip) preloaderSkip.removeEventListener('click', onSkipClick);
+
+      if (idPhotoFrame) idPhotoFrame.classList.remove('is-intro-handoff');
+      document.body.classList.remove('is-loading');
+
+      if (markSeen) {
+        try {
+          sessionStorage.setItem('drr_preloader_seen', '1');
+        } catch (_) {}
+      }
+
+      if (preloader) {
+        if (instant || fromLanding) {
+          preloader.remove();
+        } else {
+          preloader.classList.add('is-done');
+          window.setTimeout(() => preloader.remove(), 300);
+        }
+      }
+
+      if (fromLanding && typeof lanyardApi.triggerLandingSwing === 'function') {
+        lanyardApi.triggerLandingSwing();
+      }
+      triggerHeroReady({ fromIntroLanding: fromLanding });
+    };
+
+    const onSkipClick = () => {
+      cleanupAndReveal({ instant: false, fromLanding: false, markSeen: true });
+    };
+
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        cleanupAndReveal({ instant: false, fromLanding: false, markSeen: true });
+      }
+    };
+
+    let needsRemeasure = false;
+    let isFlyingPhase = false;
+    const onViewportChange = () => {
+      if (isFlyingPhase) {
+        needsRemeasure = true;
+      }
+    };
+
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const forceIntro = params.get('intro') === '1';
+      const hash = window.location.hash || '';
+      const isHomeHash = !hash || hash === '#beranda' || hash === '#top';
+
+      let alreadySeen = false;
+      try {
+        alreadySeen = sessionStorage.getItem('drr_preloader_seen') === '1';
+      } catch (_) {}
+
+      const navEntry = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+      const isBackForward = Boolean(navEntry && navEntry.type === 'back_forward');
+      const isScrolled = window.scrollY > 40;
+
+      const shouldSkip =
+        !preloader ||
+        (!forceIntro && (reducedMotion || !isHomeHash || alreadySeen || isBackForward || isScrolled));
+
+      if (shouldSkip) {
+        document.documentElement.classList.add('skip-intro');
+        cleanupAndReveal({
+          instant: true,
+          fromLanding: false,
+          markSeen: !isBackForward && isHomeHash && !reducedMotion
+        });
         return;
       }
-      requestAnimationFrame(tick);
-    };
 
-    requestAnimationFrame(tick);
+      document.documentElement.classList.remove('skip-intro');
+      document.body.classList.add('is-loading');
+
+      if (preloaderSkip) preloaderSkip.addEventListener('click', onSkipClick);
+      document.addEventListener('keydown', onKeyDown);
+      window.addEventListener('resize', onViewportChange, { passive: true });
+      window.addEventListener('orientationchange', onViewportChange, { passive: true });
+
+      // Hard failsafe so page is never trapped even on stalled assets
+      schedule(() => {
+        cleanupAndReveal({ instant: false, fromLanding: false, markSeen: true });
+      }, 4500);
+
+      // Parallel portrait preload & decode
+      let portraitStatus = 'pending'; // 'ready' | 'failed'
+      const preloadPortrait = new Image();
+      preloadPortrait.src = 'assets/foto-dwi.jpg';
+      const markPortraitReady = () => {
+        if (portraitStatus !== 'pending') return;
+        portraitStatus = preloadPortrait.naturalWidth > 0 ? 'ready' : 'failed';
+      };
+      const markPortraitFailed = () => {
+        if (portraitStatus !== 'pending') return;
+        portraitStatus = 'failed';
+      };
+
+      if (preloadPortrait.complete && preloadPortrait.naturalWidth > 0) {
+        portraitStatus = 'ready';
+      } else {
+        preloadPortrait.onload = () => {
+          if (typeof preloadPortrait.decode === 'function') {
+            preloadPortrait.decode().then(markPortraitReady, markPortraitReady);
+          } else {
+            markPortraitReady();
+          }
+        };
+        preloadPortrait.onerror = markPortraitFailed;
+      }
+
+      // If portrait takes too long (> 1300ms), fall back cleanly to normal Hero
+      schedule(() => {
+        if (portraitStatus === 'pending') portraitStatus = 'failed';
+      }, 1300);
+
+      const startPhotoStage = () => {
+        if (finished) return;
+        if (portraitStatus !== 'ready' || !introPhotoFrame || !introPhotoImg) {
+          cleanupAndReveal({ instant: false, fromLanding: false, markSeen: true });
+          return;
+        }
+
+        // Ensure card is measured at exact stationary rest position before flight
+        if (typeof lanyardApi.prepareRestPose === 'function') {
+          lanyardApi.prepareRestPose();
+        }
+
+        preloader.classList.add('is-photo-phase');
+        introPhotoImg.style.objectPosition = '50% 20%';
+        introPhotoFrame.classList.add('is-visible');
+
+        // Hold fullscreen portrait briefly (~420ms) so visitor recognizes the face
+        schedule(() => {
+          if (finished) return;
+
+          const measureTarget = () => {
+            if (typeof lanyardApi.prepareRestPose === 'function') {
+              lanyardApi.prepareRestPose();
+            }
+            return idPhotoFrame ? idPhotoFrame.getBoundingClientRect() : null;
+          };
+
+          let targetRect = measureTarget();
+          const vw = window.innerWidth;
+          const vh = window.innerHeight;
+          const isTargetVisible = Boolean(
+            targetRect &&
+              targetRect.width >= 40 &&
+              targetRect.height >= 40 &&
+              targetRect.top >= -8 &&
+              targetRect.bottom <= vh + 28 &&
+              targetRect.left >= 0 &&
+              targetRect.right <= vw
+          );
+
+          // On narrow/short mobile where card slot sits below viewport: short crossfade to Hero without forced scroll
+          if (!isTargetVisible) {
+            preloader.classList.add('is-revealing', 'is-handoff');
+            introPhotoFrame.classList.add('is-fading-out');
+            schedule(() => {
+              cleanupAndReveal({ instant: true, fromLanding: false, markSeen: true });
+            }, 380);
+            return;
+          }
+
+          // Hide original card photo (preserving layout space) to prevent double-face overlap
+          if (idPhotoFrame) idPhotoFrame.classList.add('is-intro-handoff');
+          preloader.classList.add('is-revealing');
+          introPhotoFrame.classList.add('is-flying');
+          isFlyingPhase = true;
+
+          const startLeft = 0;
+          const startTop = 0;
+          const startW = vw;
+          const startH = vh;
+          const flightDuration = 880;
+          const flightStart = performance.now();
+          // Decisive start, silky smooth deceleration into the card slot
+          const easeLanding = (t) => 1 - Math.pow(1 - t, 3.6);
+
+          const stepFlight = (now) => {
+            if (finished) return;
+
+            if (needsRemeasure) {
+              needsRemeasure = false;
+              const updated = measureTarget();
+              if (
+                updated &&
+                updated.width >= 40 &&
+                updated.height >= 40 &&
+                updated.bottom <= window.innerHeight + 28
+              ) {
+                targetRect = updated;
+              } else {
+                cleanupAndReveal({ instant: false, fromLanding: false, markSeen: true });
+                return;
+              }
+            }
+
+            const raw = Math.min(1, (now - flightStart) / flightDuration);
+            const e = easeLanding(raw);
+
+            const curLeft = startLeft + (targetRect.left - startLeft) * e;
+            const curTop = startTop + (targetRect.top - startTop) * e;
+            const curW = startW + (targetRect.width - startW) * e;
+            const curH = startH + (targetRect.height - startH) * e;
+            const curRadius = 9 * e;
+            const curBorder = 2 * e;
+            const curObjY = 20 - 2 * e; // 20% -> 18% exact match to .id-photo-frame img
+            const curShadow = 0.45 * e;
+
+            introPhotoFrame.style.left = `${curLeft.toFixed(2)}px`;
+            introPhotoFrame.style.top = `${curTop.toFixed(2)}px`;
+            introPhotoFrame.style.width = `${curW.toFixed(2)}px`;
+            introPhotoFrame.style.height = `${curH.toFixed(2)}px`;
+            introPhotoFrame.style.borderRadius = `${curRadius.toFixed(2)}px`;
+            introPhotoFrame.style.borderWidth = `${curBorder.toFixed(2)}px`;
+            introPhotoFrame.style.boxShadow = `0 ${(10 * e).toFixed(1)}px ${(22 * e).toFixed(1)}px rgba(2, 6, 23, ${curShadow.toFixed(3)})`;
+            introPhotoImg.style.objectPosition = `50% ${curObjY.toFixed(2)}%`;
+
+            if (raw >= 0.82) {
+              preloader.classList.add('is-handoff');
+            }
+
+            if (raw >= 1) {
+              isFlyingPhase = false;
+              cleanupAndReveal({ instant: true, fromLanding: true, markSeen: true });
+              return;
+            }
+
+            rafId = requestAnimationFrame(stepFlight);
+          };
+
+          rafId = requestAnimationFrame(stepFlight);
+        }, 420);
+      };
+
+      // Stage 1: Smooth 1 -> 100 counter (~860ms)
+      const countDuration = 860;
+      const countStart = performance.now();
+      const stepCounter = (now) => {
+        if (finished) return;
+        const raw = Math.min(1, (now - countStart) / countDuration);
+        // Gentle acceleration then crisp arrival at 100
+        const eased = 1 - Math.pow(1 - raw, 2.2);
+        const value = Math.max(1, Math.min(100, Math.round(1 + eased * 99)));
+
+        if (preloaderValue) preloaderValue.textContent = String(value);
+        if (preloaderFill) preloaderFill.style.width = `${value}%`;
+
+        if (raw >= 1) {
+          if (preloaderValue) preloaderValue.textContent = '100';
+          if (preloaderFill) preloaderFill.style.width = '100%';
+          if (portraitStatus === 'pending') {
+            // Brief grace window (max 240ms) if portrait decode is nearly done
+            schedule(startPhotoStage, 240);
+          } else {
+            schedule(startPhotoStage, 90);
+          }
+          return;
+        }
+
+        rafId = requestAnimationFrame(stepCounter);
+      };
+
+      rafId = requestAnimationFrame(stepCounter);
+    } catch (_) {
+      cleanupAndReveal({ instant: true, fromLanding: false, markSeen: false });
+    }
   };
 
   /* =========================================================
@@ -2505,8 +2722,24 @@
       state.rafId = requestAnimationFrame(stepPhysics);
     };
 
-    // Entrance weighted swing right when Hero becomes visible
-    onHeroReady(() => {
+    // Expose stationary rest pose & gentle damped landing swing for intro photo handoff
+    lanyardApi.prepareRestPose = () => {
+      measureStage(true);
+    };
+
+    lanyardApi.triggerLandingSwing = () => {
+      if (reducedMotion || state.dragging) return;
+      // Short, readable damped pendulum swing as the photo lands inside the card
+      state.vx = 2.1;
+      state.vy = 2.8;
+      state.vAngle = 0.7;
+      state.vRotY = -2.2;
+      startPhysicsLoop();
+    };
+
+    // Entrance weighted swing right when Hero becomes visible (unless intro landing swing already fired)
+    onHeroReady((meta = {}) => {
+      if (meta && meta.fromIntroLanding) return;
       measureStage(true);
       if (!reducedMotion) {
         state.x = metrics.restX - 38;

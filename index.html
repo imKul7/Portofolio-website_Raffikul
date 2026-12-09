@@ -28,6 +28,18 @@
       document.documentElement.dataset.theme = theme;
       var meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.setAttribute('content', theme === 'light' ? '#e7f0fa' : '#060912');
+
+      var params = new URLSearchParams(window.location.search);
+      var forceIntro = params.get('intro') === '1';
+      var h = window.location.hash || '';
+      var isHomeHash = !h || h === '#beranda' || h === '#top';
+      var seen = sessionStorage.getItem('drr_preloader_seen') === '1';
+      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var navEntry = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+      var isBackForward = navEntry && navEntry.type === 'back_forward';
+      if (!forceIntro && (reduce || !isHomeHash || seen || isBackForward)) {
+        document.documentElement.classList.add('skip-intro');
+      }
     } catch (_) {
       document.documentElement.dataset.theme = 'dark';
     }
@@ -36,16 +48,29 @@
 <body id="top">
   <a class="skip-link" href="#main">Lewati ke konten utama</a>
 
-  <!-- Preloader -->
-  <div class="preloader" id="preloader" aria-live="polite" aria-label="Memuat portofolio">
-    <div class="preloader-inner">
-      <div class="preloader-count">
-        <span id="preloader-value">0</span><span class="preloader-percent">%</span>
+  <!-- Opening Choreography Overlay (1-100 -> Fullscreen Portrait -> Fly into ID Card) -->
+  <div class="preloader" id="preloader" role="dialog" aria-modal="true" aria-label="Animasi pembuka portofolio Kul.dev">
+    <div class="preloader-backdrop" id="preloader-backdrop" aria-hidden="true"></div>
+    <button type="button" class="preloader-skip" id="preloader-skip" aria-label="Lewati animasi pembuka">
+      Lewati
+    </button>
+    <div class="preloader-inner" id="preloader-counter-wrap">
+      <div class="preloader-count" aria-live="polite" aria-atomic="true">
+        <span class="preloader-digits" id="preloader-value">1</span><span class="preloader-percent">%</span>
       </div>
       <div class="preloader-bar" aria-hidden="true">
         <span id="preloader-fill"></span>
       </div>
-      <p class="preloader-label">Memuat aset...</p>
+    </div>
+    <div class="intro-photo-frame" id="intro-photo-frame" aria-hidden="true">
+      <img
+        id="intro-photo-img"
+        src="assets/foto-dwi.jpg"
+        alt=""
+        decoding="async"
+        fetchpriority="high"
+        draggable="false"
+      />
     </div>
   </div>
 
@@ -265,7 +290,7 @@
                   </div>
 
                   <div class="id-card-body">
-                    <div class="id-photo-frame">
+                    <div class="id-photo-frame" id="id-photo-frame">
                       <img
                         src="assets/foto-dwi.jpg"
                         alt="Foto Dwi Raffikul Rahman"

@@ -123,40 +123,118 @@ svg {
 }
 
 /* =========================================================
-   PRELOADER (00:00 - 00:04)
+   OPENING CHOREOGRAPHY (1-100 -> PORTRAIT -> FLY TO ID CARD)
    ========================================================= */
+html:not(.js) .preloader,
+html.skip-intro .preloader {
+  display: none !important;
+}
+
 .preloader {
   position: fixed;
   inset: 0;
   z-index: 1000;
   display: grid;
   place-items: center;
-  background: var(--bg-deep);
-  transition: opacity 0.45s ease, visibility 0.45s ease;
+  background: transparent;
+  overflow: hidden;
 }
 
 .preloader.is-done {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
+  transition: opacity 0.28s ease, visibility 0.28s ease;
+}
+
+.preloader-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: var(--bg-deep);
+  opacity: 1;
+  transition: opacity 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.preloader.is-revealing .preloader-backdrop {
+  opacity: 0;
+}
+
+.preloader-skip {
+  position: fixed;
+  top: clamp(16px, 3vh, 26px);
+  right: clamp(16px, 3vw, 28px);
+  z-index: 5;
+  padding: 8px 15px;
+  min-height: 36px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(11, 18, 32, 0.72);
+  color: var(--heading);
+  font-family: "Inter", system-ui, sans-serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    opacity 0.24s ease,
+    transform 0.2s ease;
+}
+
+.preloader-skip:hover {
+  border-color: rgba(118, 174, 255, 0.65);
+  background: rgba(24, 38, 66, 0.88);
+}
+
+.preloader-skip:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.preloader.is-handoff .preloader-skip {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .preloader-inner {
+  position: relative;
+  z-index: 2;
   display: grid;
   justify-items: center;
   gap: 14px;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.preloader.is-photo-phase .preloader-inner,
+.preloader.is-revealing .preloader-inner {
+  opacity: 0;
+  transform: scale(0.96);
+  pointer-events: none;
 }
 
 .preloader-count {
   display: inline-flex;
   align-items: baseline;
+  justify-content: center;
   gap: 4px;
+  font-family: "Inter", system-ui, sans-serif;
   font-size: clamp(56px, 8vw, 84px);
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
   color: var(--heading);
+}
+
+.preloader-digits {
+  display: inline-block;
+  min-width: 3ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .preloader-percent {
@@ -175,17 +253,60 @@ svg {
 
 .preloader-bar span {
   display: block;
-  width: 0%;
+  width: 1%;
   height: 100%;
   background: linear-gradient(90deg, var(--accent-strong), var(--accent-soft));
-  transition: width 0.12s linear;
 }
 
-.preloader-label {
-  margin: 0;
-  font-size: 12px;
-  color: var(--muted);
-  letter-spacing: 0.04em;
+.intro-photo-frame {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 3;
+  overflow: hidden;
+  border-radius: 0px;
+  border: 0px solid #ffffff;
+  background: #0f172a;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  box-sizing: border-box;
+  box-shadow: 0 0 0 rgba(2, 6, 23, 0);
+  transform: scale(1.03);
+  transition: opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1), transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.intro-photo-frame.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: scale(1);
+}
+
+.intro-photo-frame.is-flying {
+  transition: none;
+  will-change: left, top, width, height, border-radius;
+}
+
+.intro-photo-frame.is-fading-out {
+  opacity: 0;
+  transform: scale(0.985);
+  transition: opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1), transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.intro-photo-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 20%;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.id-photo-frame.is-intro-handoff img {
+  visibility: hidden;
 }
 
 /* =========================================================
@@ -3485,12 +3606,23 @@ html[data-theme="light"] .bg-stage {
   background: var(--bg);
 }
 
-html[data-theme="light"] .preloader {
+html[data-theme="light"] .preloader-backdrop {
   background: #e7f0fa;
 }
 
 html[data-theme="light"] .preloader-bar {
   background: rgba(20, 35, 62, 0.14);
+}
+
+html[data-theme="light"] .preloader-skip {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(20, 35, 62, 0.22);
+  color: #0f1d36;
+}
+
+html[data-theme="light"] .preloader-skip:hover {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(29, 78, 216, 0.55);
 }
 
 /* Smooth theme color transitions */
