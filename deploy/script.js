@@ -69,6 +69,7 @@
         'Pengujian authorization, tenant isolation, concurrency, dan alur bisnis utama'
       ],
       tech: ['Laravel 12', 'React', 'TypeScript', 'Inertia', 'MySQL', 'Pest / Vitest'],
+      videoDir: 'assets/projects/schoolsafe',
       staticImages: [{ src: 'assets/schoolsafe-landing.png', label: 'Tampilan aplikasi SchoolSafe' }],
       liveUrl: 'https://imkul7.github.io/schoolsafe/',
       actions: [
@@ -94,6 +95,7 @@
         'Autentikasi bearer token menggunakan Laravel Sanctum'
       ],
       tech: ['Laravel 12 API', 'Sanctum', 'React', 'TypeScript', 'Vite', 'MySQL'],
+      videoDir: 'assets/projects/studyflow',
       staticImages: [{ src: 'assets/studyflow-landing.png', label: 'Tampilan aplikasi StudyFlow' }],
       liveUrl: 'https://studyflow.xo.je/',
       actions: [
@@ -119,6 +121,7 @@
         'Pemeriksaan kepemilikan sesi dan validasi program di sisi backend'
       ],
       tech: ['Laravel 9', 'Blade', 'JavaScript', 'Vite', 'MySQL'],
+      videoDir: 'assets/projects/workout',
       staticImages: [{ src: 'assets/workoutapp-landing.png', label: 'Tampilan aplikasi WorkoutApp' }],
       liveUrl: 'https://workoutapp.xo.je/',
       actions: [
@@ -144,6 +147,7 @@
         'Pengelolaan data MySQL, autentikasi JWT, dan unggah dokumen dengan Multer'
       ],
       tech: ['Node.js', 'Express', 'React', 'Vite', 'MySQL', 'JWT', 'Multer'],
+      videoDir: 'assets/projects/edugate',
       staticImages: [{ src: 'assets/edugate-landing.png', label: 'Tampilan aplikasi EduGate' }],
       liveUrl: 'https://imkul7.github.io/edugate/',
       actions: [
@@ -269,30 +273,61 @@
       laravelEl.textContent = String(laravelCount);
     }
 
-    // 2. Render 6 project cards in exact order
+    // 2. Render 6 project cards in exact order inside stationary 3D pointer wrappers
     const grid = document.getElementById('projects-grid');
     if (grid) {
       grid.innerHTML = '';
       PROJECTS.forEach((project) => {
+        const slot = document.createElement('div');
+        slot.className = 'project-card-slot';
+        slot.dataset.projectId = project.id;
+
         const card = document.createElement('article');
         card.className = 'project-card';
         card.dataset.projectId = project.id;
 
         const thumb = document.createElement('div');
         thumb.className = 'project-thumb';
+
+        const stage = document.createElement('div');
+        stage.className = 'project-thumb-stage';
+
         const img = document.createElement('img');
+        img.className = 'project-cover-img';
         img.loading = 'lazy';
         img.decoding = 'async';
         img.width = 640;
         img.height = 360;
         img.alt = `Tampilan aplikasi ${project.title}`;
 
+        const slideImg = document.createElement('img');
+        slideImg.className = 'project-slide-img';
+        slideImg.alt = '';
+        slideImg.setAttribute('aria-hidden', 'true');
+
+        const progress = document.createElement('div');
+        progress.className = 'preview-progress';
+        progress.setAttribute('aria-hidden', 'true');
+        const progressBar = document.createElement('span');
+        progressBar.className = 'preview-progress-bar';
+        progress.appendChild(progressBar);
+
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.className = 'preview-toggle-btn';
+        toggleBtn.setAttribute('aria-label', `Putar pratinjau ${project.title}`);
+        toggleBtn.innerHTML =
+          '<svg class="icon-play" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z"/></svg>' +
+          '<svg class="icon-pause" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/></svg>';
+
         if (project.staticImages && project.staticImages[0]) {
           img.src = project.staticImages[0].src;
         } else {
           thumb.hidden = true;
         }
-        thumb.appendChild(img);
+
+        stage.append(img, slideImg, progress, toggleBtn);
+        thumb.appendChild(stage);
 
         const body = document.createElement('div');
         body.className = 'project-body';
@@ -330,9 +365,10 @@
 
         body.append(cat, heading, desc, actions);
         card.append(thumb, body);
-        grid.appendChild(card);
+        slot.appendChild(card);
+        grid.appendChild(slot);
 
-        // Auto-discover cover.{webp|png|jpg} for folder-based case studies
+        // Auto-discover cover.{webp|png|jpg|jpeg} for folder-based case studies
         if (project.mediaDir) {
           resolveSlot(project.mediaDir, 'cover').then((coverSrc) => {
             if (coverSrc) {
@@ -771,8 +807,9 @@
     }
 
     // Local LED edge reflection on interactive & framed surfaces
+    // (project cards are handled by the unified 3D card controller below)
     const interactiveSurfaces = document.querySelectorAll(
-      '.btn, .icon-btn, .project-card, .credential-card, .stat-card, .tech-tile, .direct-row, .nav-capsule'
+      '.btn, .icon-btn, .credential-card, .stat-card, .tech-tile, .direct-row, .nav-capsule'
     );
 
     interactiveSurfaces.forEach((el) => {
@@ -811,25 +848,361 @@
         el.style.transform = '';
       });
     });
+  };
 
-    // Gentle 3D perspective tilt on project cards
-    document.querySelectorAll('.project-card').forEach((card) => {
-      card.addEventListener(
-        'pointermove',
-        (event) => {
-          const rect = card.getBoundingClientRect();
-          const px = (event.clientX - rect.left) / rect.width - 0.5;
-          const py = (event.clientY - rect.top) / rect.height - 0.5;
-          const rotY = (px * 7.5).toFixed(2);
-          const rotX = (-py * 6.5).toFixed(2);
-          card.style.transform = `perspective(920px) rotateX(${rotX}deg) rotateY(${rotY}deg) translateY(-4px)`;
-        },
-        { passive: true }
-      );
+  /* =========================================================
+     3B. UNIFIED 3D PROJECT CARDS & LAZY MOTION PREVIEW ENGINE
+     ========================================================= */
+  let stopAllCardPreviews = () => {};
 
-      card.addEventListener('pointerleave', () => {
-        card.style.transform = '';
+  const initProjectCardExperience = () => {
+    const slots = [...document.querySelectorAll('.project-card-slot')];
+    if (!slots.length) return;
+
+    const VIDEO_EXTS = ['mp4', 'webm'];
+    const videoCache = new Map(); // projectId -> { status: 'video'|'none', videoEl?: HTMLVideoElement }
+    const videoPending = new Map(); // projectId -> Promise
+
+    let activePreview = null; // { id, slot, pinnedByUser, stop }
+    let hoverIntentTimer = 0;
+    let previewSeq = 0;
+
+    const loadLocalVideo = (src) =>
+      new Promise((resolve) => {
+        const video = document.createElement('video');
+        video.className = 'project-preview-video';
+        video.muted = true;
+        video.loop = true;
+        video.playsInline = true;
+        video.setAttribute('muted', '');
+        video.setAttribute('playsinline', '');
+        video.preload = 'metadata';
+
+        const cleanup = () => {
+          video.removeEventListener('loadeddata', onReady);
+          video.removeEventListener('error', onFail);
+        };
+        const onReady = () => {
+          cleanup();
+          resolve(video);
+        };
+        const onFail = () => {
+          cleanup();
+          video.removeAttribute('src');
+          video.load();
+          resolve(null);
+        };
+
+        video.addEventListener('loadeddata', onReady, { once: true });
+        video.addEventListener('error', onFail, { once: true });
+        video.src = src;
+        video.load();
       });
+
+    // Probed lazily on first watch intent only; cached & reused thereafter
+    const resolveProjectVideo = (project) => {
+      if (videoCache.has(project.id)) {
+        return Promise.resolve(videoCache.get(project.id));
+      }
+      if (videoPending.has(project.id)) {
+        return videoPending.get(project.id);
+      }
+
+      const dir = project.videoDir || project.mediaDir;
+      if (!dir) {
+        const none = { status: 'none' };
+        videoCache.set(project.id, none);
+        return Promise.resolve(none);
+      }
+
+      const promise = (async () => {
+        for (const ext of VIDEO_EXTS) {
+          const videoEl = await loadLocalVideo(`${dir}/preview.${ext}`);
+          if (videoEl) {
+            const found = { status: 'video', videoEl };
+            videoCache.set(project.id, found);
+            videoPending.delete(project.id);
+            return found;
+          }
+        }
+        const none = { status: 'none' };
+        videoCache.set(project.id, none);
+        videoPending.delete(project.id);
+        return none;
+      })();
+
+      videoPending.set(project.id, promise);
+      return promise;
+    };
+
+    const clearHoverTimer = () => {
+      if (hoverIntentTimer) {
+        window.clearTimeout(hoverIntentTimer);
+        hoverIntentTimer = 0;
+      }
+    };
+
+    stopAllCardPreviews = () => {
+      clearHoverTimer();
+      previewSeq += 1;
+      if (activePreview) {
+        const prev = activePreview;
+        activePreview = null;
+        prev.stop();
+      }
+    };
+
+    const startCardPreview = async (slot, { pinnedByUser = false } = {}) => {
+      const projectId = slot.dataset.projectId;
+      const project = projectById[projectId];
+      const thumb = slot.querySelector('.project-thumb');
+      const stage = slot.querySelector('.project-thumb-stage');
+      const slideImg = slot.querySelector('.project-slide-img');
+      const progressBar = slot.querySelector('.preview-progress-bar');
+      const toggleBtn = slot.querySelector('.preview-toggle-btn');
+
+      if (!project || !thumb || thumb.hidden || !stage) return;
+
+      // If this exact card is already previewing, optionally promote to pinned
+      if (activePreview && activePreview.id === projectId) {
+        if (pinnedByUser) activePreview.pinnedByUser = true;
+        return;
+      }
+
+      // Enforce strictly one active preview at a time
+      stopAllCardPreviews();
+      const seq = previewSeq;
+
+      let slideTimer = 0;
+      let progressRaf = 0;
+      let mountedVideo = null;
+      let stopped = false;
+
+      const updateProgress = (ratio) => {
+        if (progressBar) {
+          progressBar.style.transform = `scaleX(${Math.max(0, Math.min(1, ratio)).toFixed(3)})`;
+        }
+      };
+
+      const stop = () => {
+        if (stopped) return;
+        stopped = true;
+        if (slideTimer) window.clearInterval(slideTimer);
+        if (progressRaf) cancelAnimationFrame(progressRaf);
+        slideTimer = 0;
+        progressRaf = 0;
+
+        if (mountedVideo) {
+          mountedVideo.pause();
+          mountedVideo.classList.remove('is-visible');
+          try {
+            mountedVideo.currentTime = 0;
+          } catch (_) {}
+        }
+
+        if (slideImg) {
+          slideImg.classList.remove('is-visible');
+        }
+        stage.classList.remove('is-drifting');
+        slot.classList.remove('is-previewing');
+        updateProgress(0);
+        if (toggleBtn) {
+          toggleBtn.setAttribute('aria-label', `Putar pratinjau ${project.title}`);
+        }
+      };
+
+      activePreview = { id: projectId, slot, pinnedByUser, stop };
+      slot.classList.add('is-previewing');
+      if (toggleBtn) {
+        toggleBtn.setAttribute('aria-label', `Jeda pratinjau ${project.title}`);
+      }
+
+      // 1. Check lazy local video (preview.mp4 -> preview.webm)
+      const videoResult = await resolveProjectVideo(project);
+      if (stopped || seq !== previewSeq) return;
+
+      if (videoResult.status === 'video' && videoResult.videoEl) {
+        mountedVideo = videoResult.videoEl;
+        if (mountedVideo.parentElement !== stage) {
+          stage.appendChild(mountedVideo);
+        }
+        try {
+          mountedVideo.currentTime = 0;
+          await mountedVideo.play();
+          if (stopped || seq !== previewSeq) {
+            mountedVideo.pause();
+            return;
+          }
+          mountedVideo.classList.add('is-visible');
+
+          const tickVideoProgress = () => {
+            if (stopped || seq !== previewSeq) return;
+            if (mountedVideo.duration && Number.isFinite(mountedVideo.duration)) {
+              updateProgress(mountedVideo.currentTime / mountedVideo.duration);
+            }
+            progressRaf = requestAnimationFrame(tickVideoProgress);
+          };
+          progressRaf = requestAnimationFrame(tickVideoProgress);
+          return;
+        } catch (_) {
+          // Autoplay blocked or decode failure -> gracefully fall back to screenshot preview
+          mountedVideo.classList.remove('is-visible');
+          mountedVideo = null;
+        }
+      }
+
+      // 2. Fallback: real-screenshot motion preview (multi-screen or single-cover drift)
+      const images = await resolveProjectMedia(project);
+      if (stopped || seq !== previewSeq) return;
+
+      if (!images.length) {
+        stop();
+        if (activePreview && activePreview.id === projectId) activePreview = null;
+        return;
+      }
+
+      stage.classList.add('is-drifting');
+      const cycleDuration = images.length > 1 ? Math.min(10000, Math.max(6400, images.length * 1600)) : 8000;
+      const cycleStart = performance.now();
+
+      const tickCycleProgress = (now) => {
+        if (stopped || seq !== previewSeq) return;
+        const elapsed = (now - cycleStart) % cycleDuration;
+        updateProgress(elapsed / cycleDuration);
+        progressRaf = requestAnimationFrame(tickCycleProgress);
+      };
+      progressRaf = requestAnimationFrame(tickCycleProgress);
+
+      if (images.length > 1 && slideImg) {
+        const stepMs = Math.round(cycleDuration / images.length);
+        let idx = 0;
+        const showNextSlide = () => {
+          if (stopped || seq !== previewSeq) return;
+          idx = (idx + 1) % images.length;
+          if (idx === 0) {
+            slideImg.classList.remove('is-visible');
+          } else {
+            slideImg.src = images[idx].src;
+            requestAnimationFrame(() => {
+              if (!stopped && seq === previewSeq) {
+                slideImg.classList.add('is-visible');
+              }
+            });
+          }
+        };
+        slideTimer = window.setInterval(showNextSlide, stepMs);
+      }
+    };
+
+    // Stop active preview automatically when its card leaves viewport
+    const cardVisibilityObs = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (
+            !entry.isIntersecting &&
+            activePreview &&
+            activePreview.slot === entry.target
+          ) {
+            stopAllCardPreviews();
+          }
+        });
+      },
+      { threshold: 0.12 }
+    );
+
+    slots.forEach((slot) => {
+      const card = slot.querySelector('.project-card');
+      const toggleBtn = slot.querySelector('.preview-toggle-btn');
+      if (!card) return;
+
+      cardVisibilityObs.observe(slot);
+
+      // Play/Pause button (works on mobile tap, desktop click, keyboard Enter/Space, and reduced-motion)
+      toggleBtn?.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const id = slot.dataset.projectId;
+        if (activePreview && activePreview.id === id) {
+          stopAllCardPreviews();
+        } else {
+          startCardPreview(slot, { pinnedByUser: true });
+        }
+      });
+
+      // Desktop 3D lift + tilt + 300ms hover preview intent (on stationary outer wrapper)
+      if (supportsFineHover && !reducedMotion) {
+        const resetCard3D = () => {
+          slot.classList.remove('is-tilting', 'is-lifted');
+          card.style.setProperty('--card-lift', '0px');
+          card.style.setProperty('--card-rx', '0deg');
+          card.style.setProperty('--card-ry', '0deg');
+          card.style.setProperty('--shadow-x', '0px');
+          card.style.setProperty('--shadow-y', '12px');
+          card.style.setProperty('--shadow-alpha', '0.34');
+          card.style.setProperty('--glow-alpha', '0');
+          card.style.setProperty('--spot-alpha', '0');
+        };
+
+        slot.addEventListener('pointerenter', () => {
+          slot.classList.add('is-lifted');
+          card.style.setProperty('--card-lift', '-8px');
+          card.style.setProperty('--shadow-alpha', '0.56');
+          card.style.setProperty('--glow-alpha', '0.18');
+
+          clearHoverTimer();
+          // Immediately stop another card's preview when moving onto a new card
+          if (activePreview && activePreview.slot !== slot) {
+            stopAllCardPreviews();
+          }
+          hoverIntentTimer = window.setTimeout(() => {
+            hoverIntentTimer = 0;
+            startCardPreview(slot, { pinnedByUser: false });
+          }, 300);
+        });
+
+        slot.addEventListener(
+          'pointermove',
+          (event) => {
+            const rect = slot.getBoundingClientRect();
+            const relX = event.clientX - rect.left;
+            const relY = event.clientY - rect.top;
+            // Normalized [-1, 1] from center of stationary slot
+            const nx = Math.max(-1, Math.min(1, (relX / rect.width) * 2 - 1));
+            const ny = Math.max(-1, Math.min(1, (relY / rect.height) * 2 - 1));
+
+            // Left hover (nx < 0) -> positive rotateY -> left edge approaches viewer
+            // Top hover (ny < 0) -> negative rotateX -> top edge approaches viewer
+            const rotY = (-nx * 4.2).toFixed(2);
+            const rotX = (ny * 4.2).toFixed(2);
+            const shadowX = (nx * 12).toFixed(1);
+            const shadowY = (22 + ny * 8).toFixed(1);
+
+            slot.classList.add('is-tilting');
+            card.style.setProperty('--card-lift', '-8px');
+            card.style.setProperty('--card-rx', `${rotX}deg`);
+            card.style.setProperty('--card-ry', `${rotY}deg`);
+            card.style.setProperty('--shadow-x', `${shadowX}px`);
+            card.style.setProperty('--shadow-y', `${shadowY}px`);
+            card.style.setProperty('--shadow-alpha', '0.58');
+            card.style.setProperty('--glow-alpha', '0.22');
+            card.style.setProperty('--mx', `${relX.toFixed(1)}px`);
+            card.style.setProperty('--my', `${relY.toFixed(1)}px`);
+            card.style.setProperty('--spot-alpha', '1');
+          },
+          { passive: true }
+        );
+
+        slot.addEventListener('pointerleave', () => {
+          clearHoverTimer();
+          resetCard3D();
+          if (activePreview && activePreview.slot === slot && !activePreview.pinnedByUser) {
+            stopAllCardPreviews();
+          }
+        });
+      }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) stopAllCardPreviews();
     });
   };
 
@@ -1569,6 +1942,9 @@
   const activateTab = (tabName, { moveFocus = false } = {}) => {
     const keepScrollY = window.scrollY;
     activeTabName = tabName;
+    if (tabName !== 'proyek') {
+      stopAllCardPreviews();
+    }
 
     tabs.forEach((tab) => {
       const selected = tab.dataset.tab === tabName;
@@ -1693,6 +2069,8 @@
   const openProjectDetail = (key, { pushHash = true, triggerEl = null } = {}) => {
     const data = projectById[key];
     if (!data || !detailView) return;
+
+    stopAllCardPreviews();
 
     if (detailView.hidden) {
       returnState = {
@@ -1977,6 +2355,7 @@
   if (yearEl) yearEl.textContent = String(new Date().getFullYear());
 
   renderCatalogAndStats();
+  initProjectCardExperience();
   initParticlesAndMeteors();
   initLanyardCard();
   initCursorLighting();
