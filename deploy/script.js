@@ -480,6 +480,7 @@
   let setNightEngineActive = () => {};
   let setMorningEngineActive = () => {};
   let setCrimsonEngineActive = () => {};
+  let syncBgmForTheme = () => {};
   let clearClickFeedback = () => {};
   let triggerClickBurstAt = () => {};
   let isThemeTransitioning = false;
@@ -2298,6 +2299,7 @@
       }
       document.documentElement.dataset.theme = currentTheme;
       updateButtonA11y(currentTheme);
+      syncBgmForTheme(currentTheme);
 
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta) {
@@ -6253,67 +6255,81 @@
   };
 
   /* =========================================================
-     DROP-IN BACKGROUND MUSIC (MULTI-FORMAT + AUTOPLAY UNLOCK)
+     DROP-IN BACKGROUND MUSIC (NORMAL BGM <-> CRIMSON SHARINGAN BGM)
      ========================================================= */
   const initBackgroundMusic = async () => {
     const btn = document.getElementById('bgm-toggle-btn');
     if (!btn) return;
 
     const BGM_KEY = 'drr_bgm';
-    const TARGET_VOL = 0.28;
+    const NORMAL_VOL = 0.28;
+    const CRIMSON_VOL = 0.4;
     const formats = ['mp3', 'm4a', 'ogg', 'wav', 'webm', 'aac', 'flac', 'opus'];
 
-    const probeAudioFile = async (url) => {
-      try {
-        const res = await fetch(url, { method: 'HEAD', cache: 'no-store' });
-        if (!res.ok) return false;
-        const ct = (res.headers.get('content-type') || '').toLowerCase();
-        // Reject SPA/404 HTML fallbacks that return 200 text/html
-        if (ct.includes('text/html')) return false;
-        return true;
-      } catch (_) {
-        return false;
+    const probeAudioFile = async (baseName) => {
+      for (const ext of formats) {
+        const url = `assets/audio/${baseName}.${ext}`;
+        try {
+          const res = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+          if (res.ok && !(res.headers.get('content-type') || '').includes('text/html')) {
+            return url;
+          }
+        } catch (_) {}
       }
+      return null;
     };
 
-    let foundSrc = null;
-    for (const ext of formats) {
-      const candidate = `assets/audio/bgm.${ext}`;
-      if (await probeAudioFile(candidate)) {
-        foundSrc = candidate;
-        break;
-      }
-    }
-    if (!foundSrc) return;
+    const [normalSrc, crimsonSrc] = await Promise.all([
+      probeAudioFile('bgm'),
+      probeAudioFile('crimson-bgm')
+    ]);
+    if (!normalSrc && !crimsonSrc) return;
 
-    const audio = new Audio(foundSrc);
-    audio.loop = true;
-    audio.preload = 'auto';
-    audio.volume = 0;
+    const makeTrack = (src) => {
+      if (!src) return null;
+      const a = new Audio(src);
+      a.loop = true;
+      a.preload = 'auto';
+      a.volume = 0;
+      return a;
+    };
 
+    const normalAudio = makeTrack(normalSrc);
+    const crimsonAudio = makeTrack(crimsonSrc);
+    const fadeRafs = new WeakMap();
+
+    const fadeTrack = (track, target, durationMs = 520, onDone) => {
+      if (!track) return;
+      const prevRaf = fadeRafs.get(track);
+      if (prevRaf) cancelAnimationFrame(prevRaf);
+      const startVol = track.volume;
+      const startTime = performance.now();
+      const step = (now) => {
+        const p = Math.min(1, (now - startTime) / durationMs);
+        track.volume = Math.max(0, Math.min(1, startVol + (target - startVol) * p));
+        if (p < 1) {
+          fadeRafs.set(track, requestAnimationFrame(step));
+        } else {
+          fadeRafs.delete(track);
+          if (typeof onDone === 'function') onDone();
+        }
+      };
+      fadeRafs.set(track, requestAnimationFrame(step));
+    };
+
+    const getDesiredTrack = (theme) => {
+      const t = theme || document.documentElement.dataset.theme;
+      if (t === 'crimson' && crimsonAudio) return { track: crimsonAudio, vol: CRIMSON_VOL };
+      if (normalAudio) return { track: normalAudio, vol: NORMAL_VOL };
+      return { track: crimsonAudio, vol: CRIMSON_VOL };
+    };
+
+    let activeTrack = null;
     let isPlaying = false;
     let userPaused = false;
     try {
       userPaused = localStorage.getItem(BGM_KEY) === 'off';
     } catch (_) {}
-
-    let fadeRaf = 0;
-    const fadeTo = (target, durationMs = 550, onDone) => {
-      if (fadeRaf) cancelAnimationFrame(fadeRaf);
-      const startVol = audio.volume;
-      const startTime = performance.now();
-      const step = (now) => {
-        const p = Math.min(1, (now - startTime) / durationMs);
-        audio.volume = Math.max(0, Math.min(1, startVol + (target - startVol) * p));
-        if (p < 1) {
-          fadeRaf = requestAnimationFrame(step);
-        } else {
-          fadeRaf = 0;
-          if (typeof onDone === 'function') onDone();
-        }
-      };
-      fadeRaf = requestAnimationFrame(step);
-    };
 
     const syncUi = () => {
       btn.hidden = false;
@@ -6323,14 +6339,26 @@
       btn.title = isPlaying ? 'Musik latar (sedang diputar)' : 'Musik latar (dijeda)';
     };
 
-    const startPlayback = async () => {
-      if (isPlaying) return true;
+    const startPlayback = async (theme) => {
+      const { track, vol } = getDesiredTrack(theme);
+      if (!track) return false;
+
+      if (activeTrack && activeTrack !== track) {
+        const oldTrack = activeTrack;
+        fadeTrack(oldTrack, 0, 340, () => {
+          if (oldTrack !== activeTrack) oldTrack.pause();
+        });
+      }
+
+      activeTrack = track;
       try {
-        audio.volume = 0;
-        await audio.play();
+        if (track.paused) {
+          track.volume = 0;
+          await track.play();
+        }
         isPlaying = true;
         syncUi();
-        fadeTo(TARGET_VOL, 650);
+        fadeTrack(track, vol, 580);
         return true;
       } catch (_) {
         isPlaying = false;
@@ -6348,9 +6376,17 @@
       }
       isPlaying = false;
       syncUi();
-      fadeTo(0, 320, () => {
-        if (!isPlaying) audio.pause();
+      [normalAudio, crimsonAudio].forEach((t) => {
+        if (!t) return;
+        fadeTrack(t, 0, 300, () => {
+          if (!isPlaying) t.pause();
+        });
       });
+    };
+
+    syncBgmForTheme = (nextTheme) => {
+      if (userPaused || document.hidden) return;
+      startPlayback(nextTheme);
     };
 
     const unlockEvents = ['pointerdown', 'keydown', 'touchstart', 'click'];
@@ -6380,17 +6416,14 @@
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
-        if (isPlaying) {
-          audio.pause();
-        }
+        if (activeTrack && isPlaying) activeTrack.pause();
       } else if (isPlaying && !userPaused) {
-        audio.play().catch(() => {});
+        startPlayback();
       }
     });
 
     syncUi();
 
-    // Auto-start immediately if not previously paused; fall back to instant first-gesture unlock
     if (!userPaused) {
       const started = await startPlayback();
       if (!started) {
