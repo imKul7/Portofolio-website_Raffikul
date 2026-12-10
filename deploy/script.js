@@ -2093,7 +2093,7 @@
     // Local LED edge reflection on interactive & framed surfaces
     // (project cards are handled by the unified 3D card controller below)
     const interactiveSurfaces = document.querySelectorAll(
-      '.btn, .icon-btn, .credential-card, .stat-card, .tech-tile, .direct-row, .nav-capsule'
+      '.btn, .icon-btn, .direct-row, .nav-capsule'
     );
 
     interactiveSurfaces.forEach((el) => {
