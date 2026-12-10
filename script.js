@@ -5794,6 +5794,11 @@
             void tile.offsetWidth;
             tile.classList.add('is-stagger-item');
           });
+        } else if (!isGridMode) {
+          requestAnimationFrame(() => {
+            measureRows();
+            wake();
+          });
         }
       });
     }
@@ -5851,17 +5856,13 @@
       r.rowEl.addEventListener('pointerdown', (event) => {
         if (event.button !== 0 && event.pointerType === 'mouse') return;
         r.dragging = true;
+        r.captured = false;
         r.pointerId = event.pointerId;
         r.startX = event.clientX;
         r.lastX = event.clientX;
         r.dragDist = 0;
         r.velocity = 0;
         r.rowEl.classList.add('is-dragging');
-        if (r.rowEl.setPointerCapture) {
-          try {
-            r.rowEl.setPointerCapture(event.pointerId);
-          } catch (_) {}
-        }
       });
 
       r.rowEl.addEventListener('pointermove', (event) => {
@@ -5869,6 +5870,12 @@
         const dx = event.clientX - r.lastX;
         r.lastX = event.clientX;
         r.dragDist += Math.abs(dx);
+        if (!r.captured && r.dragDist >= 5 && r.rowEl.setPointerCapture) {
+          try {
+            r.rowEl.setPointerCapture(event.pointerId);
+            r.captured = true;
+          } catch (_) {}
+        }
         r.offset += dx;
         r.velocity = dx * 0.85;
         wrapOffset(r);
@@ -5880,6 +5887,12 @@
       const endDrag = (event) => {
         if (!r.dragging || (event.pointerId != null && event.pointerId !== r.pointerId)) return;
         r.dragging = false;
+        if (r.captured && r.rowEl.releasePointerCapture) {
+          try {
+            r.rowEl.releasePointerCapture(r.pointerId);
+          } catch (_) {}
+        }
+        r.captured = false;
         r.rowEl.classList.remove('is-dragging');
         if (r.dragDist >= 7) {
           r.suppressClickUntil = performance.now() + 260;
