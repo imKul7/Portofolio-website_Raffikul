@@ -1808,23 +1808,61 @@
     let particles = [];
     let rafId = 0;
 
-    // --- Blazing Fire Burst Whoosh SFX (supports optional assets/audio/fire.* + rich Web Audio fire jet) ---
-    let fireAudioCtx = null;
+    // --- Theme-Aware Click SFX (Crimson Fire Whoosh, Night Star Chime, Morning Leaf Breeze) ---
+    let clickAudioCtx = null;
     let customFireSrc = null;
-    (async () => {
+    let customNightClickSrc = null;
+    let customMorningClickSrc = null;
+    let lastClickSfxTime = 0;
+
+    const getClickAudioCtx = () => {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      if (!clickAudioCtx) {
+        try {
+          clickAudioCtx = new Ctx();
+        } catch (_) {
+          return null;
+        }
+      }
+      if (clickAudioCtx.state === 'suspended') {
+        clickAudioCtx.resume().catch(() => {});
+      }
+      return clickAudioCtx;
+    };
+
+    const probeClickSfx = async (baseName) => {
       for (const ext of ['mp3', 'm4a', 'ogg', 'wav', 'webm', 'aac', 'flac', 'opus']) {
-        const url = `assets/audio/fire.${ext}`;
+        const url = `assets/audio/${baseName}.${ext}`;
         try {
           const res = await fetch(url, { method: 'HEAD', cache: 'no-store' });
           if (res.ok && !(res.headers.get('content-type') || '').includes('text/html')) {
-            customFireSrc = url;
-            break;
+            return url;
           }
         } catch (_) {}
       }
-    })();
+      return null;
+    };
+
+    probeClickSfx('fire').then((src) => {
+      customFireSrc = src;
+    });
+    probeClickSfx('click-night').then((src) => {
+      customNightClickSrc = src;
+    });
+    probeClickSfx('click-morning').then((src) => {
+      customMorningClickSrc = src;
+    });
+
+    const canPlayClickSfx = () => {
+      const nowMs = performance.now();
+      if (nowMs - lastClickSfxTime < 90) return false;
+      lastClickSfxTime = nowMs;
+      return true;
+    };
 
     const playFireBurstSfx = () => {
+      if (!canPlayClickSfx()) return;
       if (customFireSrc) {
         const a = new Audio(customFireSrc);
         a.volume = 0.95;
@@ -1832,19 +1870,8 @@
         a.play().catch(() => {});
         return;
       }
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return;
-      if (!fireAudioCtx) {
-        try {
-          fireAudioCtx = new Ctx();
-        } catch (_) {
-          return;
-        }
-      }
-      if (fireAudioCtx.state === 'suspended') {
-        fireAudioCtx.resume().catch(() => {});
-      }
-      const actx = fireAudioCtx;
+      const actx = getClickAudioCtx();
+      if (!actx) return;
       const now = actx.currentTime;
       const dur = 0.42;
 
@@ -1855,7 +1882,6 @@
       let lastOut = 0;
       for (let i = 0; i < bufLen; i += 1) {
         const white = Math.random() * 2 - 1;
-        // Brown/pink weighted roar + occasional bright crackle spike
         lastOut = (lastOut + 0.08 * white) / 1.08;
         const crackle = Math.random() < 0.008 ? (Math.random() * 2 - 1) * 0.85 : 0;
         data[i] = Math.max(-1, Math.min(1, lastOut * 3.8 + white * 0.24 + crackle));
@@ -1894,6 +1920,95 @@
       thump.stop(now + 0.3);
     };
 
+    const playNightClickSfx = () => {
+      if (!canPlayClickSfx()) return;
+      if (customNightClickSrc) {
+        const a = new Audio(customNightClickSrc);
+        a.volume = 0.88;
+        a.playbackRate = 0.95 + Math.random() * 0.12;
+        a.play().catch(() => {});
+        return;
+      }
+      const actx = getClickAudioCtx();
+      if (!actx) return;
+      const now = actx.currentTime;
+      // Celestial star sparkle chime (crystalline harmonic shimmer)
+      const notes = [1174.66, 1318.51, 1567.98, 1760.0];
+      const base = notes[Math.floor(Math.random() * notes.length)];
+
+      [
+        { freq: base, delay: 0, vol: 0.16, dur: 0.24 },
+        { freq: base * 1.5, delay: 0.045, vol: 0.11, dur: 0.22 }
+      ].forEach((n) => {
+        const osc = actx.createOscillator();
+        const g = actx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(n.freq, now + n.delay);
+        osc.frequency.exponentialRampToValueAtTime(n.freq * 1.03, now + n.delay + n.dur);
+        g.gain.setValueAtTime(0.0001, now + n.delay);
+        g.gain.linearRampToValueAtTime(n.vol, now + n.delay + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + n.delay + n.dur);
+        osc.connect(g);
+        g.connect(actx.destination);
+        osc.start(now + n.delay);
+        osc.stop(now + n.delay + n.dur + 0.02);
+      });
+    };
+
+    const playMorningClickSfx = () => {
+      if (!canPlayClickSfx()) return;
+      if (customMorningClickSrc) {
+        const a = new Audio(customMorningClickSrc);
+        a.volume = 0.88;
+        a.playbackRate = 0.95 + Math.random() * 0.12;
+        a.play().catch(() => {});
+        return;
+      }
+      const actx = getClickAudioCtx();
+      if (!actx) return;
+      const now = actx.currentTime;
+
+      // 1. Crisp morning leaf rustle (airy high-bandpass flutter)
+      const dur = 0.15;
+      const bufLen = Math.floor(actx.sampleRate * dur);
+      const buf = actx.createBuffer(1, bufLen, actx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufLen; i += 1) {
+        const envShape = Math.sin((i / bufLen) * Math.PI);
+        data[i] = (Math.random() * 2 - 1) * envShape;
+      }
+      const noise = actx.createBufferSource();
+      noise.buffer = buf;
+      const bp = actx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(2200, now);
+      bp.frequency.exponentialRampToValueAtTime(3800, now + dur);
+      bp.Q.value = 1.6;
+      const ng = actx.createGain();
+      ng.gain.setValueAtTime(0.16, now);
+      ng.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      noise.connect(bp);
+      bp.connect(ng);
+      ng.connect(actx.destination);
+      noise.start(now);
+
+      // 2. Warm morning wooden/bamboo breeze chime
+      const scale = [587.33, 659.25, 783.99, 880.0];
+      const f = scale[Math.floor(Math.random() * scale.length)];
+      const osc = actx.createOscillator();
+      const g = actx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f, now);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.985, now + 0.22);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.14, now + 0.014);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+      osc.connect(g);
+      g.connect(actx.destination);
+      osc.start(now);
+      osc.stop(now + 0.24);
+    };
+
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       width = window.innerWidth;
@@ -1921,7 +2036,7 @@
 
       if (theme === 'crimson') {
         // Crimson Mode: Blazing flame jet burst + shockwave ring + rising glowing embers + fire whoosh SFX
-        playFireBurstSfx();
+        if (!compact) playFireBurstSfx();
         particles.push({
           kind: 'fireRing',
           x,
@@ -1965,7 +2080,8 @@
           });
         }
       } else if (theme === 'light') {
-        // Morning burst: 4-7 crisp close-up leaves popping outward then curving down
+        // Morning burst: 4-7 crisp close-up leaves popping outward then curving down + leaf breeze chime SFX
+        if (!compact) playMorningClickSfx();
         const count = compact ? 4 : 5 + Math.floor(Math.random() * 3);
         const tones = ['#5a8268', '#779a74', '#c9a355'];
         for (let i = 0; i < count; i += 1) {
@@ -1987,7 +2103,8 @@
           });
         }
       } else {
-        // Night burst: white-silver 4-point star + 4-6 ice-blue sparks + occasional thin crescent
+        // Night burst: white-silver 4-point star + 4-6 ice-blue sparks + star chime SFX
+        if (!compact) playNightClickSfx();
         particles.push({
           kind: 'star',
           x,
