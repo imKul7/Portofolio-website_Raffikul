@@ -656,9 +656,39 @@
             <div class="projects-grid" id="projects-grid"></div>
           </div>
 
-          <!-- Tab Panel: Teknologi (synced dynamically from project catalog) -->
+          <!-- Tab Panel: Teknologi (Interactive Dual-Row Auto-Marquee + Optional Full Grid) -->
           <div class="tab-panel" role="tabpanel" id="panel-teknologi" aria-labelledby="tab-teknologi" hidden="until-found">
-            <div class="tech-grid" id="tech-grid"></div>
+            <div class="tech-toolbar">
+              <p class="tech-hint">Geser pita untuk menjelajah · Klik kartu untuk lihat proyek terkait</p>
+              <button type="button" class="tech-view-toggle" id="tech-view-toggle" aria-pressed="false">
+                <svg class="lucide-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>
+                <span id="tech-view-toggle-label">Tampilkan semua</span>
+              </button>
+            </div>
+
+            <div class="tech-marquee-wrap" id="tech-marquee-wrap">
+              <div class="tech-marquee-row" data-marquee-dir="-1">
+                <div class="tech-marquee-track" id="tech-track-1"></div>
+              </div>
+              <div class="tech-marquee-row" data-marquee-dir="1">
+                <div class="tech-marquee-track" id="tech-track-2"></div>
+              </div>
+            </div>
+
+            <div class="tech-grid" id="tech-grid" hidden></div>
+
+            <div class="tech-inspector" id="tech-inspector" hidden aria-live="polite">
+              <div class="tech-inspector-head">
+                <div class="tech-inspector-title">
+                  <strong id="tech-inspector-name"></strong>
+                  <span id="tech-inspector-note"></span>
+                </div>
+                <button type="button" class="tech-inspector-close" id="tech-inspector-close" aria-label="Tutup detail teknologi">
+                  <svg class="lucide-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+              </div>
+              <div class="tech-inspector-projects" id="tech-inspector-projects"></div>
+            </div>
           </div>
         </div>
       </div>

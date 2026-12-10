@@ -387,8 +387,11 @@
       });
     }
 
-    // 3. Render normalized, deduplicated Tech Stack tab synced with PROJECTS
+    // 3. Render normalized, deduplicated Tech Stack (Dual-Row Marquee + Optional Full Grid)
     const techGrid = document.getElementById('tech-grid');
+    const track1 = document.getElementById('tech-track-1');
+    const track2 = document.getElementById('tech-track-2');
+    const techToggleLabel = document.getElementById('tech-view-toggle-label');
     if (techGrid) {
       const seen = new Map();
       PROJECTS.forEach((p) => {
@@ -403,23 +406,65 @@
         if (!seen.has(key)) seen.set(key, extra);
       });
 
-      techGrid.innerHTML = '';
-      seen.forEach((name) => {
+      const allTechs = [...seen.values()];
+      if (techToggleLabel) {
+        techToggleLabel.textContent = `Tampilkan semua (${allTechs.length})`;
+      }
+
+      const createTechTile = (name, isClone = false) => {
         const meta = TECH_META[name] || {
           code: name.slice(0, 2).toUpperCase(),
           cls: 'tech-api',
           note: 'Teknologi'
         };
-        const tile = document.createElement('div');
+        const tile = document.createElement('button');
+        tile.type = 'button';
         tile.className = 'tech-tile';
+        tile.dataset.techName = name;
+        tile.dataset.techNote = meta.note;
+        if (isClone) {
+          tile.setAttribute('aria-hidden', 'true');
+          tile.tabIndex = -1;
+        }
         const slug = name
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/^-|-$/g, '');
         const iconKey = slug === 'laravel' ? 'laravel' : `tech-${slug}`;
         tile.innerHTML = `<span class="tech-badge ${meta.cls}" data-custom-icon="${iconKey}">${meta.code}</span><strong>${name}</strong><small>${meta.note}</small>`;
-        techGrid.appendChild(tile);
+        return tile;
+      };
+
+      techGrid.innerHTML = '';
+      allTechs.forEach((name) => {
+        techGrid.appendChild(createTechTile(name, false));
       });
+
+      if (track1 && track2) {
+        const backendSet = new Set([
+          'Laravel',
+          'PHP',
+          'MariaDB',
+          'MySQL',
+          'Node.js',
+          'Express',
+          'Sanctum',
+          'JWT',
+          'REST API',
+          'Multer',
+          'Pest / Vitest'
+        ]);
+        const row1Items = allTechs.filter((n) => backendSet.has(n));
+        const row2Items = allTechs.filter((n) => !backendSet.has(n));
+
+        track1.innerHTML = '';
+        track2.innerHTML = '';
+        // Duplicate each row 2x for seamless infinite horizontal wrap
+        [false, true].forEach((isClone) => {
+          row1Items.forEach((name) => track1.appendChild(createTechTile(name, isClone)));
+          row2Items.forEach((name) => track2.appendChild(createTechTile(name, isClone)));
+        });
+      }
     }
   };
 
@@ -5650,6 +5695,278 @@
   };
 
   /* =========================================================
+     INTERACTIVE DUAL-ROW TECH MARQUEE, DRAG & CLICK INSPECTOR
+     ========================================================= */
+  const initTechMarquee = () => {
+    const panel = document.getElementById('panel-teknologi');
+    const wrap = document.getElementById('tech-marquee-wrap');
+    const techGrid = document.getElementById('tech-grid');
+    const toggleBtn = document.getElementById('tech-view-toggle');
+    const toggleLabel = document.getElementById('tech-view-toggle-label');
+    const inspector = document.getElementById('tech-inspector');
+    const inspName = document.getElementById('tech-inspector-name');
+    const inspNote = document.getElementById('tech-inspector-note');
+    const inspProjects = document.getElementById('tech-inspector-projects');
+    const inspClose = document.getElementById('tech-inspector-close');
+    if (!panel || !wrap || !techGrid) return;
+
+    const totalTechCount = techGrid.querySelectorAll('.tech-tile').length;
+    let isGridMode = false;
+    let selectedTech = null;
+
+    const selectTech = (techName, techNote, clickedTile) => {
+      uiSound.playTick();
+      selectedTech = techName;
+
+      panel.querySelectorAll('.tech-tile').forEach((el) => {
+        el.classList.toggle('is-selected', el.dataset.techName === techName);
+      });
+
+      if (clickedTile && !reducedMotion) {
+        clickedTile.classList.remove('is-popping');
+        void clickedTile.offsetWidth;
+        clickedTile.classList.add('is-popping');
+      }
+
+      if (!inspector || !inspName || !inspNote || !inspProjects) return;
+      inspName.textContent = techName;
+      inspNote.textContent = techNote ? `· ${techNote}` : '';
+
+      const related = PROJECTS.filter((p) =>
+        p.tech.some((raw) => normalizeTechName(raw).toLowerCase() === techName.toLowerCase())
+      );
+
+      inspProjects.innerHTML = '';
+      if (related.length) {
+        related.forEach((p) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'tech-proj-pill';
+          btn.innerHTML = `<span>${p.title}</span><span aria-hidden="true">↗</span>`;
+          btn.addEventListener('click', () => {
+            uiSound.playTick();
+            openProjectDetail(p.id, { pushHash: true, triggerEl: btn });
+          });
+          inspProjects.appendChild(btn);
+        });
+      } else {
+        const note = document.createElement('p');
+        note.className = 'tech-inspector-empty';
+        note.textContent = 'Digunakan dalam alur pengembangan dan pengujian aplikasi web sehari-hari.';
+        inspProjects.appendChild(note);
+      }
+
+      inspector.hidden = false;
+    };
+
+    if (inspClose && inspector) {
+      inspClose.addEventListener('click', () => {
+        inspector.hidden = true;
+        selectedTech = null;
+        panel.querySelectorAll('.tech-tile.is-selected').forEach((el) => el.classList.remove('is-selected'));
+      });
+    }
+
+    // Bind click on grid tiles
+    techGrid.addEventListener('click', (event) => {
+      const tile = event.target.closest('.tech-tile');
+      if (!tile) return;
+      selectTech(tile.dataset.techName, tile.dataset.techNote, tile);
+    });
+
+    // Toggle between Dual-Row Auto-Marquee and Full Grid
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', () => {
+        uiSound.playTick();
+        isGridMode = !isGridMode;
+        wrap.hidden = isGridMode;
+        techGrid.hidden = !isGridMode;
+        toggleBtn.setAttribute('aria-pressed', String(isGridMode));
+        if (toggleLabel) {
+          toggleLabel.textContent = isGridMode
+            ? 'Mode pita berjalan'
+            : `Tampilkan semua (${totalTechCount})`;
+        }
+        if (isGridMode && !reducedMotion) {
+          techGrid.querySelectorAll('.tech-tile').forEach((tile, idx) => {
+            tile.classList.remove('is-stagger-item');
+            tile.style.setProperty('--stagger', `${Math.min(idx * 24, 240)}ms`);
+            void tile.offsetWidth;
+            tile.classList.add('is-stagger-item');
+          });
+        }
+      });
+    }
+
+    // Marquee physics per row (auto-drift + hover pause + pointer drag with inertia)
+    const rows = [...wrap.querySelectorAll('.tech-marquee-row')].map((rowEl) => {
+      const trackEl = rowEl.querySelector('.tech-marquee-track');
+      const dir = Number(rowEl.dataset.marqueeDir || -1);
+      return {
+        rowEl,
+        trackEl,
+        dir,
+        baseSpeed: dir * (dir < 0 ? 0.5 : 0.44),
+        speedScale: 1,
+        offset: 0,
+        halfW: 0,
+        hovering: false,
+        dragging: false,
+        pointerId: null,
+        startX: 0,
+        lastX: 0,
+        dragDist: 0,
+        velocity: 0,
+        suppressClickUntil: 0
+      };
+    });
+
+    const measureRows = () => {
+      rows.forEach((r) => {
+        if (!r.trackEl) return;
+        const w = r.trackEl.scrollWidth / 2;
+        if (w > 0) {
+          r.halfW = w;
+          if (r.dir > 0 && r.offset === 0) {
+            r.offset = -w * 0.5;
+          }
+        }
+      });
+    };
+
+    const wrapOffset = (r) => {
+      if (r.halfW <= 0) return;
+      while (r.offset <= -r.halfW) r.offset += r.halfW;
+      while (r.offset > 0) r.offset -= r.halfW;
+    };
+
+    rows.forEach((r) => {
+      r.rowEl.addEventListener('pointerenter', () => {
+        r.hovering = true;
+      });
+      r.rowEl.addEventListener('pointerleave', () => {
+        r.hovering = false;
+      });
+
+      r.rowEl.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0 && event.pointerType === 'mouse') return;
+        r.dragging = true;
+        r.pointerId = event.pointerId;
+        r.startX = event.clientX;
+        r.lastX = event.clientX;
+        r.dragDist = 0;
+        r.velocity = 0;
+        r.rowEl.classList.add('is-dragging');
+        if (r.rowEl.setPointerCapture) {
+          try {
+            r.rowEl.setPointerCapture(event.pointerId);
+          } catch (_) {}
+        }
+      });
+
+      r.rowEl.addEventListener('pointermove', (event) => {
+        if (!r.dragging || event.pointerId !== r.pointerId) return;
+        const dx = event.clientX - r.lastX;
+        r.lastX = event.clientX;
+        r.dragDist += Math.abs(dx);
+        r.offset += dx;
+        r.velocity = dx * 0.85;
+        wrapOffset(r);
+        if (r.trackEl) {
+          r.trackEl.style.transform = `translate3d(${r.offset.toFixed(2)}px, 0, 0)`;
+        }
+      });
+
+      const endDrag = (event) => {
+        if (!r.dragging || (event.pointerId != null && event.pointerId !== r.pointerId)) return;
+        r.dragging = false;
+        r.rowEl.classList.remove('is-dragging');
+        if (r.dragDist >= 7) {
+          r.suppressClickUntil = performance.now() + 260;
+        }
+      };
+
+      r.rowEl.addEventListener('pointerup', endDrag);
+      r.rowEl.addEventListener('pointercancel', endDrag);
+
+      r.rowEl.addEventListener('click', (event) => {
+        if (performance.now() < r.suppressClickUntil) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        const tile = event.target.closest('.tech-tile');
+        if (!tile) return;
+        selectTech(tile.dataset.techName, tile.dataset.techNote, tile);
+      });
+    });
+
+    let inViewport = false;
+    let rafId = 0;
+
+    const step = () => {
+      rafId = 0;
+      const isVisible =
+        inViewport &&
+        !isGridMode &&
+        !panel.hasAttribute('hidden') &&
+        !document.hidden &&
+        !reducedMotion;
+
+      if (!isVisible) return;
+
+      if (!isThemeTransitioning) {
+        rows.forEach((r) => {
+          if (r.halfW <= 0) measureRows();
+          if (!r.dragging) {
+            const targetScale = r.hovering ? 0 : 1;
+            r.speedScale += (targetScale - r.speedScale) * 0.1;
+            r.offset += r.baseSpeed * r.speedScale + r.velocity;
+            r.velocity *= 0.92;
+            if (Math.abs(r.velocity) < 0.04) r.velocity = 0;
+            wrapOffset(r);
+            if (r.trackEl) {
+              r.trackEl.style.transform = `translate3d(${r.offset.toFixed(2)}px, 0, 0)`;
+            }
+          }
+        });
+      }
+
+      rafId = requestAnimationFrame(step);
+    };
+
+    const wake = () => {
+      measureRows();
+      if (!rafId && inViewport && !isGridMode && !panel.hasAttribute('hidden') && !reducedMotion) {
+        rafId = requestAnimationFrame(step);
+      }
+    };
+
+    const obs = new IntersectionObserver(
+      (entries) => {
+        inViewport = entries.some((e) => e.isIntersecting);
+        if (inViewport) wake();
+      },
+      { threshold: 0.05 }
+    );
+    obs.observe(panel);
+
+    // Wake whenever Tab Teknologi becomes active
+    const mutObs = new MutationObserver(() => {
+      if (!panel.hasAttribute('hidden')) {
+        requestAnimationFrame(() => {
+          measureRows();
+          wake();
+        });
+      }
+    });
+    mutObs.observe(panel, { attributes: true, attributeFilter: ['hidden'] });
+
+    window.addEventListener('resize', measureRows, { passive: true });
+    document.addEventListener('visibilitychange', wake);
+  };
+
+  /* =========================================================
      INIT ALL
      ========================================================= */
   const yearEl = document.getElementById('year');
@@ -5659,6 +5976,7 @@
   renderCatalogAndStats();
   initUniversityLogo();
   initCustomIconSlots();
+  initTechMarquee();
   initScrollParallaxAndExplodedView();
   initMagneticHeroTitle();
   initMicroInteractions();

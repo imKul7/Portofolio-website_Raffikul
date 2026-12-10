@@ -6049,3 +6049,263 @@ html[data-theme="light"] .detail-share-btn:hover {
     padding: 6px 10px;
   }
 }
+
+/* =========================================================
+   INTERACTIVE DUAL-ROW TECH MARQUEE, DRAG & CLICK INSPECTOR
+   ========================================================= */
+.tech-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.tech-hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.tech-view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(11, 18, 34, 0.62);
+  color: var(--heading);
+  font-family: "Inter", system-ui, sans-serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.tech-view-toggle:hover {
+  border-color: var(--accent-soft);
+  background: rgba(56, 123, 255, 0.16);
+}
+
+.tech-view-toggle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.tech-marquee-wrap {
+  display: grid;
+  gap: 14px;
+  overflow: hidden;
+  padding: 6px 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+}
+
+.tech-marquee-wrap[hidden],
+.tech-grid[hidden] {
+  display: none !important;
+}
+
+.tech-marquee-row {
+  overflow: hidden;
+  cursor: grab;
+  user-select: none;
+  touch-action: pan-y;
+}
+
+.tech-marquee-row.is-dragging {
+  cursor: grabbing;
+}
+
+.tech-marquee-track {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  width: max-content;
+  will-change: transform;
+}
+
+.tech-tile {
+  cursor: pointer;
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s ease,
+    background-color 0.22s ease,
+    box-shadow 0.22s ease;
+}
+
+.tech-marquee-track .tech-tile {
+  flex: 0 0 154px;
+  width: 154px;
+  padding: 18px 14px;
+}
+
+.tech-tile:hover {
+  transform: translateY(-3px);
+  border-color: rgba(118, 174, 255, 0.42);
+}
+
+.tech-tile.is-selected {
+  border-color: var(--accent-soft);
+  background: linear-gradient(180deg, rgba(37, 99, 235, 0.22) 0%, rgba(15, 23, 42, 0.9) 100%);
+  box-shadow: 0 10px 26px rgba(37, 99, 235, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.tech-tile.is-popping {
+  animation: techTilePop 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes techTilePop {
+  0% { transform: scale(1); }
+  38% { transform: scale(0.93); }
+  75% { transform: scale(1.04) translateY(-3px); }
+  100% { transform: scale(1); }
+}
+
+/* Click-to-Inspect Drawer under Tech Marquee / Grid */
+.tech-inspector {
+  margin-top: 20px;
+  padding: 18px 20px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, rgba(16, 26, 52, 0.82) 0%, rgba(9, 15, 30, 0.9) 100%);
+  border: 1px solid rgba(118, 174, 255, 0.3);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  animation: cmdFadeIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tech-inspector[hidden] {
+  display: none !important;
+}
+
+.tech-inspector-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.tech-inspector-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.tech-inspector-title strong {
+  font-size: 15px;
+  color: var(--heading);
+}
+
+.tech-inspector-title span {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.tech-inspector-close {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(148, 163, 184, 0.08);
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.tech-inspector-close:hover {
+  background: rgba(56, 123, 255, 0.18);
+  color: var(--heading);
+}
+
+.tech-inspector-projects {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tech-proj-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(118, 174, 255, 0.3);
+  background: rgba(56, 123, 255, 0.14);
+  color: var(--heading);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.18s ease;
+}
+
+.tech-proj-pill:hover {
+  background: rgba(56, 123, 255, 0.26);
+  border-color: var(--accent-soft);
+  transform: translateY(-1px);
+}
+
+.tech-inspector-empty {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* Light Mode for Tech Marquee & Inspector */
+html[data-theme="light"] .tech-view-toggle {
+  background: rgba(255, 255, 255, 0.84);
+  border-color: rgba(20, 35, 62, 0.14);
+  color: #1e293b;
+}
+
+html[data-theme="light"] .tech-view-toggle:hover {
+  background: rgba(29, 78, 216, 0.1);
+  border-color: rgba(29, 78, 216, 0.28);
+}
+
+html[data-theme="light"] .tech-tile.is-selected {
+  background: linear-gradient(180deg, rgba(219, 234, 254, 0.85) 0%, rgba(255, 255, 255, 0.96) 100%);
+  border-color: rgba(29, 78, 216, 0.42);
+  box-shadow: 0 10px 24px rgba(15, 33, 66, 0.1);
+}
+
+html[data-theme="light"] .tech-inspector {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(29, 78, 216, 0.2);
+  box-shadow: 0 12px 30px rgba(15, 33, 66, 0.1);
+}
+
+html[data-theme="light"] .tech-proj-pill {
+  background: rgba(29, 78, 216, 0.08);
+  border-color: rgba(29, 78, 216, 0.24);
+  color: #1e3a8a;
+}
+
+html[data-theme="light"] .tech-proj-pill:hover {
+  background: rgba(29, 78, 216, 0.16);
+}
+
+@media (max-width: 640px) {
+  .tech-marquee-track .tech-tile {
+    flex: 0 0 136px;
+    width: 136px;
+    padding: 14px 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tech-marquee-row {
+    overflow-x: auto;
+    cursor: default;
+  }
+
+  .tech-marquee-wrap {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
