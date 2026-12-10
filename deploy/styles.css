@@ -5482,9 +5482,69 @@ html[data-theme="light"] .scroll-progress {
   transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 
-#sound-toggle-btn {
+#sound-toggle-btn,
+#bgm-toggle-btn {
   width: 34px;
   padding: 0;
+}
+
+#bgm-toggle-btn[hidden] {
+  display: none;
+}
+
+.eq-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2.5px;
+  width: 14px;
+  height: 14px;
+}
+
+.eq-bars span {
+  display: block;
+  width: 2.5px;
+  height: 5px;
+  border-radius: 999px;
+  background: currentColor;
+  transition: height 0.2s ease;
+}
+
+.eq-bars span:nth-child(2) {
+  height: 9px;
+}
+
+.eq-bars span:nth-child(3) {
+  height: 6px;
+}
+
+#bgm-toggle-btn.is-playing {
+  color: var(--accent-soft);
+  background: rgba(56, 123, 255, 0.14);
+  border-color: rgba(118, 174, 255, 0.28);
+}
+
+html[data-theme="light"] #bgm-toggle-btn.is-playing {
+  color: #1d4ed8;
+  background: rgba(29, 78, 216, 0.1);
+  border-color: rgba(29, 78, 216, 0.26);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #bgm-toggle-btn.is-playing .eq-bars span:nth-child(1) {
+    animation: eqBounce 0.72s ease-in-out infinite alternate;
+  }
+  #bgm-toggle-btn.is-playing .eq-bars span:nth-child(2) {
+    animation: eqBounce 0.56s ease-in-out 0.14s infinite alternate;
+  }
+  #bgm-toggle-btn.is-playing .eq-bars span:nth-child(3) {
+    animation: eqBounce 0.66s ease-in-out 0.28s infinite alternate;
+  }
+}
+
+@keyframes eqBounce {
+  0% { height: 4px; }
+  100% { height: 13px; }
 }
 
 .utility-btn:hover {

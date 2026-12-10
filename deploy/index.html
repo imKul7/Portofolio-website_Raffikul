@@ -995,7 +995,7 @@
     </div>
   </dialog>
 
-  <!-- Subtle Floating Utility Dock (Command Palette Ctrl+K & Optional UI Sound) -->
+  <!-- Subtle Floating Utility Dock (Command Palette Ctrl+K, Music & Optional UI Sound) -->
   <div class="utility-dock" id="utility-dock" aria-label="Kontrol cepat">
     <button
       type="button"
@@ -1006,6 +1006,19 @@
     >
       <svg class="lucide-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
       <kbd class="utility-kbd">Ctrl K</kbd>
+    </button>
+    <button
+      type="button"
+      class="utility-btn utility-btn-bgm"
+      id="bgm-toggle-btn"
+      aria-pressed="false"
+      aria-label="Putar musik latar"
+      title="Musik latar"
+      hidden
+    >
+      <span class="eq-bars" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </span>
     </button>
     <button
       type="button"

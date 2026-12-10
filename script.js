@@ -5980,6 +5980,155 @@
   };
 
   /* =========================================================
+     DROP-IN BACKGROUND MUSIC (MULTI-FORMAT + AUTOPLAY UNLOCK)
+     ========================================================= */
+  const initBackgroundMusic = async () => {
+    const btn = document.getElementById('bgm-toggle-btn');
+    if (!btn) return;
+
+    const BGM_KEY = 'drr_bgm';
+    const TARGET_VOL = 0.28;
+    const formats = ['mp3', 'm4a', 'ogg', 'wav', 'webm', 'aac', 'flac', 'opus'];
+
+    const probeAudioFile = async (url) => {
+      try {
+        const res = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+        if (!res.ok) return false;
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        // Reject SPA/404 HTML fallbacks that return 200 text/html
+        if (ct.includes('text/html')) return false;
+        return true;
+      } catch (_) {
+        return false;
+      }
+    };
+
+    let foundSrc = null;
+    for (const ext of formats) {
+      const candidate = `assets/audio/bgm.${ext}`;
+      if (await probeAudioFile(candidate)) {
+        foundSrc = candidate;
+        break;
+      }
+    }
+    if (!foundSrc) return;
+
+    const audio = new Audio(foundSrc);
+    audio.loop = true;
+    audio.preload = 'auto';
+    audio.volume = 0;
+
+    let isPlaying = false;
+    let userPaused = false;
+    try {
+      userPaused = localStorage.getItem(BGM_KEY) === 'off';
+    } catch (_) {}
+
+    let fadeRaf = 0;
+    const fadeTo = (target, durationMs = 550, onDone) => {
+      if (fadeRaf) cancelAnimationFrame(fadeRaf);
+      const startVol = audio.volume;
+      const startTime = performance.now();
+      const step = (now) => {
+        const p = Math.min(1, (now - startTime) / durationMs);
+        audio.volume = Math.max(0, Math.min(1, startVol + (target - startVol) * p));
+        if (p < 1) {
+          fadeRaf = requestAnimationFrame(step);
+        } else {
+          fadeRaf = 0;
+          if (typeof onDone === 'function') onDone();
+        }
+      };
+      fadeRaf = requestAnimationFrame(step);
+    };
+
+    const syncUi = () => {
+      btn.hidden = false;
+      btn.classList.toggle('is-playing', isPlaying);
+      btn.setAttribute('aria-pressed', String(isPlaying));
+      btn.setAttribute('aria-label', isPlaying ? 'Jeda musik latar' : 'Putar musik latar');
+      btn.title = isPlaying ? 'Musik latar (sedang diputar)' : 'Musik latar (dijeda)';
+    };
+
+    const startPlayback = async () => {
+      if (isPlaying) return true;
+      try {
+        audio.volume = 0;
+        await audio.play();
+        isPlaying = true;
+        syncUi();
+        fadeTo(TARGET_VOL, 650);
+        return true;
+      } catch (_) {
+        isPlaying = false;
+        syncUi();
+        return false;
+      }
+    };
+
+    const pausePlayback = ({ savePref = false } = {}) => {
+      if (savePref) {
+        userPaused = true;
+        try {
+          localStorage.setItem(BGM_KEY, 'off');
+        } catch (_) {}
+      }
+      isPlaying = false;
+      syncUi();
+      fadeTo(0, 320, () => {
+        if (!isPlaying) audio.pause();
+      });
+    };
+
+    const unlockEvents = ['pointerdown', 'keydown', 'touchstart', 'click'];
+    const detachUnlock = () => {
+      unlockEvents.forEach((ev) => window.removeEventListener(ev, onFirstGesture, true));
+    };
+    const onFirstGesture = () => {
+      detachUnlock();
+      if (!userPaused && !isPlaying && !document.hidden) {
+        startPlayback();
+      }
+    };
+
+    btn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      detachUnlock();
+      if (isPlaying) {
+        pausePlayback({ savePref: true });
+      } else {
+        userPaused = false;
+        try {
+          localStorage.setItem(BGM_KEY, 'on');
+        } catch (_) {}
+        startPlayback();
+      }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        if (isPlaying) {
+          audio.pause();
+        }
+      } else if (isPlaying && !userPaused) {
+        audio.play().catch(() => {});
+      }
+    });
+
+    syncUi();
+
+    // Auto-start immediately if not previously paused; fall back to instant first-gesture unlock
+    if (!userPaused) {
+      const started = await startPlayback();
+      if (!started) {
+        unlockEvents.forEach((ev) =>
+          window.addEventListener(ev, onFirstGesture, { capture: true, passive: true })
+        );
+      }
+    }
+  };
+
+  /* =========================================================
      INIT ALL
      ========================================================= */
   const yearEl = document.getElementById('year');
@@ -5990,6 +6139,7 @@
   initUniversityLogo();
   initCustomIconSlots();
   initTechMarquee();
+  initBackgroundMusic();
   initScrollParallaxAndExplodedView();
   initMagneticHeroTitle();
   initMicroInteractions();
