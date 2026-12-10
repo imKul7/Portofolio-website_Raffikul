@@ -1950,10 +1950,61 @@
     const toggleTheme = () => {
       const next = currentTheme === 'light' ? 'dark' : 'light';
       clearClickFeedback();
-      applyTheme(next, { persist: true, animate: true });
-      triggerLampSway();
       const rect = btn.getBoundingClientRect();
-      triggerClickBurstAt(rect.left + rect.width / 2, rect.bottom - 6, next, true);
+      const originX = rect.left + rect.width / 2;
+      const originY = rect.top + rect.height * 0.44;
+
+      if (!document.startViewTransition || reducedMotion) {
+        applyTheme(next, { persist: true, animate: true });
+        triggerLampSway();
+        triggerClickBurstAt(originX, rect.bottom - 6, next, true);
+        return;
+      }
+
+      const maxRadius = Math.hypot(
+        Math.max(originX, window.innerWidth - originX),
+        Math.max(originY, window.innerHeight - originY)
+      );
+      const isShrinkingToDark = next === 'dark';
+      document.documentElement.classList.toggle('theme-transition-shrink', isShrinkingToDark);
+
+      const transition = document.startViewTransition(() => {
+        // Update theme state immediately inside snapshot callback for crisp circular reveal
+        applyTheme(next, { persist: true, animate: false });
+      });
+
+      transition.ready
+        .then(() => {
+          const clipFrames = isShrinkingToDark
+            ? [
+                `circle(${maxRadius.toFixed(1)}px at ${originX.toFixed(1)}px ${originY.toFixed(1)}px)`,
+                `circle(0px at ${originX.toFixed(1)}px ${originY.toFixed(1)}px)`
+              ]
+            : [
+                `circle(0px at ${originX.toFixed(1)}px ${originY.toFixed(1)}px)`,
+                `circle(${maxRadius.toFixed(1)}px at ${originX.toFixed(1)}px ${originY.toFixed(1)}px)`
+              ];
+
+          document.documentElement.animate(
+            { clipPath: clipFrames },
+            {
+              duration: isShrinkingToDark ? 540 : 580,
+              easing: isShrinkingToDark
+                ? 'cubic-bezier(0.4, 0, 0.2, 1)'
+                : 'cubic-bezier(0.22, 1, 0.36, 1)',
+              pseudoElement: isShrinkingToDark
+                ? '::view-transition-old(root)'
+                : '::view-transition-new(root)'
+            }
+          );
+        })
+        .catch(() => {});
+
+      transition.finished.finally(() => {
+        document.documentElement.classList.remove('theme-transition-shrink');
+        triggerLampSway();
+        triggerClickBurstAt(originX, rect.bottom - 6, next, true);
+      });
     };
 
     // Dual interaction: click/tap/keyboard OR pull-cord drag (24-36px)
