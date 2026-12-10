@@ -436,6 +436,144 @@
   let setMorningEngineActive = () => {};
   let clearClickFeedback = () => {};
   let triggerClickBurstAt = () => {};
+  let isThemeTransitioning = false;
+  const uiSound = {
+    enabled: false,
+    ctx: null,
+    init() {
+      try {
+        this.enabled = localStorage.getItem('drr_sound') === 'on';
+      } catch (_) {
+        this.enabled = false;
+      }
+      const btn = document.getElementById('sound-toggle-btn');
+      const syncBtn = () => {
+        if (!btn) return;
+        btn.classList.toggle('is-sound-on', this.enabled);
+        btn.setAttribute('aria-pressed', String(this.enabled));
+        btn.setAttribute(
+          'aria-label',
+          this.enabled ? 'Matikan suara antarmuka' : 'Aktifkan suara antarmuka'
+        );
+        btn.title = this.enabled ? 'Suara antarmuka (aktif)' : 'Suara antarmuka (mati)';
+      };
+      syncBtn();
+      if (btn) {
+        btn.addEventListener('click', () => {
+          this.toggle();
+          syncBtn();
+        });
+      }
+    },
+    ensureCtx() {
+      if (!this.enabled) return null;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!this.ctx) {
+        try {
+          this.ctx = new AudioCtx();
+        } catch (_) {
+          return null;
+        }
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      return this.ctx;
+    },
+    toggle() {
+      this.enabled = !this.enabled;
+      try {
+        localStorage.setItem('drr_sound', this.enabled ? 'on' : 'off');
+      } catch (_) {}
+      const btn = document.getElementById('sound-toggle-btn');
+      if (btn) {
+        btn.classList.toggle('is-sound-on', this.enabled);
+        btn.setAttribute('aria-pressed', String(this.enabled));
+        btn.setAttribute(
+          'aria-label',
+          this.enabled ? 'Matikan suara antarmuka' : 'Aktifkan suara antarmuka'
+        );
+        btn.title = this.enabled ? 'Suara antarmuka (aktif)' : 'Suara antarmuka (mati)';
+      }
+      if (this.enabled) this.playTick();
+    },
+    playTick() {
+      const ctx = this.ensureCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(280, now + 0.032);
+      gain.gain.setValueAtTime(0.045, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.036);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.04);
+    },
+    playLampClick() {
+      const ctx = this.ensureCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      // Crisp 2-stage mechanical pull-switch click
+      [0, 0.038].forEach((offset, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(idx === 0 ? 780 : 460, now + offset);
+        osc.frequency.exponentialRampToValueAtTime(idx === 0 ? 220 : 140, now + offset + 0.028);
+        gain.gain.setValueAtTime(idx === 0 ? 0.055 : 0.04, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.032);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.035);
+      });
+    },
+    playCardFlip() {
+      const ctx = this.ensureCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const len = Math.floor(ctx.sampleRate * 0.065);
+      const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < len; i += 1) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1400, now);
+      filter.frequency.exponentialRampToValueAtTime(620, now + 0.065);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.045, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      noise.start(now);
+    },
+    playPaletteOpen() {
+      const ctx = this.ensureCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(420, now);
+      osc.frequency.exponentialRampToValueAtTime(640, now + 0.055);
+      gain.gain.setValueAtTime(0.038, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.07);
+    }
+  };
   const lanyardApi = {
     prepareRestPose: null,
     triggerLandingSwing: null
@@ -1901,7 +2039,10 @@
       }
     };
 
-    const applyTheme = (nextTheme, { persist = true, animate = true } = {}) => {
+    const applyTheme = (
+      nextTheme,
+      { persist = true, animate = true, deferEngines = false } = {}
+    ) => {
       themeSeq += 1;
       const seq = themeSeq;
       window.clearTimeout(phaseTimer);
@@ -1919,6 +2060,13 @@
         try {
           localStorage.setItem(THEME_KEY, currentTheme);
         } catch (_) {}
+      }
+
+      if (deferEngines) {
+        // Pause canvas loops during View Transition so GPU composites static snapshots at 60fps
+        setNightEngineActive(false);
+        setMorningEngineActive(false);
+        return;
       }
 
       if (currentTheme === 'light') {
@@ -1947,9 +2095,11 @@
       }
     };
 
+    let activeViewTransition = null;
     const toggleTheme = () => {
       const next = currentTheme === 'light' ? 'dark' : 'light';
       clearClickFeedback();
+      uiSound.playLampClick();
       const rect = btn.getBoundingClientRect();
       const originX = rect.left + rect.width / 2;
       const originY = rect.top + rect.height * 0.44;
@@ -1961,17 +2111,26 @@
         return;
       }
 
+      // If user clicks rapidly mid-transition, skip previous transition cleanly
+      if (activeViewTransition && typeof activeViewTransition.skipTransition === 'function') {
+        activeViewTransition.skipTransition();
+      }
+
       const maxRadius = Math.hypot(
         Math.max(originX, window.innerWidth - originX),
         Math.max(originY, window.innerHeight - originY)
       );
       const isShrinkingToDark = next === 'dark';
-      document.documentElement.classList.toggle('theme-transition-shrink', isShrinkingToDark);
+      const rootEl = document.documentElement;
+      isThemeTransitioning = true;
+      rootEl.classList.add('is-theme-transitioning');
+      rootEl.classList.toggle('theme-transition-shrink', isShrinkingToDark);
 
       const transition = document.startViewTransition(() => {
-        // Update theme state immediately inside snapshot callback for crisp circular reveal
-        applyTheme(next, { persist: true, animate: false });
+        // Snap DOM & theme variables immediately + pause canvas engines for zero mid-transition repaints
+        applyTheme(next, { persist: true, animate: false, deferEngines: true });
       });
+      activeViewTransition = transition;
 
       transition.ready
         .then(() => {
@@ -1985,13 +2144,14 @@
                 `circle(${maxRadius.toFixed(1)}px at ${originX.toFixed(1)}px ${originY.toFixed(1)}px)`
               ];
 
-          document.documentElement.animate(
+          rootEl.animate(
             { clipPath: clipFrames },
             {
-              duration: isShrinkingToDark ? 540 : 580,
+              duration: isShrinkingToDark ? 420 : 450,
               easing: isShrinkingToDark
-                ? 'cubic-bezier(0.4, 0, 0.2, 1)'
+                ? 'cubic-bezier(0.32, 0, 0.2, 1)'
                 : 'cubic-bezier(0.22, 1, 0.36, 1)',
+              fill: 'forwards',
               pseudoElement: isShrinkingToDark
                 ? '::view-transition-old(root)'
                 : '::view-transition-new(root)'
@@ -2001,9 +2161,19 @@
         .catch(() => {});
 
       transition.finished.finally(() => {
-        document.documentElement.classList.remove('theme-transition-shrink');
+        if (activeViewTransition === transition) activeViewTransition = null;
+        isThemeTransitioning = false;
+        rootEl.classList.remove('is-theme-transitioning', 'theme-transition-shrink');
+        // Resume the active atmosphere canvas right after the circular sweep lands
+        if (currentTheme === 'light') {
+          setNightEngineActive(false);
+          setMorningEngineActive(true);
+        } else {
+          setMorningEngineActive(false);
+          setNightEngineActive(true, { resetMeteors: false });
+        }
         triggerLampSway();
-        triggerClickBurstAt(originX, rect.bottom - 6, next, true);
+        triggerClickBurstAt(originX, rect.bottom - 6, currentTheme, true);
       });
     };
 
@@ -2818,7 +2988,9 @@
     let suppressClickUntil = 0;
 
     const setCardFlipped = (flipped, { moveFocus = true } = {}) => {
-      isFlipped = Boolean(flipped);
+      const nextFlipped = Boolean(flipped);
+      if (nextFlipped !== isFlipped) uiSound.playCardFlip();
+      isFlipped = nextFlipped;
       card.classList.toggle('is-flipped', isFlipped);
 
       if (frontFace) {
@@ -3397,6 +3569,15 @@
       const match = panel.id === `panel-${tabName}`;
       if (match) {
         panel.removeAttribute('hidden');
+        if (!reducedMotion) {
+          const items = panel.querySelectorAll('.project-card-slot, .tech-tile');
+          items.forEach((item, idx) => {
+            item.classList.remove('is-stagger-item');
+            item.style.setProperty('--stagger', `${Math.min(idx * 42, 320)}ms`);
+            void item.offsetWidth;
+            item.classList.add('is-stagger-item');
+          });
+        }
       } else {
         panel.hidden = 'until-found';
       }
@@ -3409,7 +3590,10 @@
 
   const initTabs = () => {
     tabs.forEach((tab, index) => {
-      tab.addEventListener('click', () => activateTab(tab.dataset.tab));
+      tab.addEventListener('click', () => {
+        uiSound.playTick();
+        activateTab(tab.dataset.tab);
+      });
       tab.addEventListener('keydown', (event) => {
         let nextIndex = null;
         if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
@@ -3478,36 +3662,50 @@
     }
   };
 
-  const renderLightboxImage = (index) => {
+  const renderLightboxImage = (index, { animate = false } = {}) => {
     if (!currentImages.length || !lightboxImg) return;
     currentImageIndex = (index + currentImages.length) % currentImages.length;
     const item = currentImages[currentImageIndex];
-    lightboxImg.src = item.src;
-    lightboxImg.alt = item.label;
-    if (lightboxCaption) {
-      lightboxCaption.textContent =
-        currentImages.length > 1
-          ? `${item.label} (${currentImageIndex + 1}/${currentImages.length})`
-          : item.label;
+    const apply = () => {
+      lightboxImg.src = item.src;
+      lightboxImg.alt = item.label;
+      if (lightboxCaption) {
+        lightboxCaption.textContent =
+          currentImages.length > 1
+            ? `${item.label} (${currentImageIndex + 1}/${currentImages.length})`
+            : item.label;
+      }
+      const multi = currentImages.length > 1;
+      if (lightboxPrev) lightboxPrev.hidden = !multi;
+      if (lightboxNext) lightboxNext.hidden = !multi;
+      lightboxImg.classList.remove('is-switching');
+    };
+
+    if (animate && !reducedMotion && lightbox?.open) {
+      lightboxImg.classList.add('is-switching');
+      window.setTimeout(apply, 110);
+    } else {
+      apply();
     }
-    const multi = currentImages.length > 1;
-    if (lightboxPrev) lightboxPrev.hidden = !multi;
-    if (lightboxNext) lightboxNext.hidden = !multi;
   };
 
   const openLightbox = (index) => {
     if (!lightbox || !currentImages.length) return;
-    renderLightboxImage(index);
+    renderLightboxImage(index, { animate: false });
     if (!lightbox.open) lightbox.showModal();
   };
+
+  let activeDetailProjectId = null;
 
   const openProjectDetail = (key, { pushHash = true, triggerEl = null } = {}) => {
     const data = projectById[key];
     if (!data || !detailView) return;
 
     stopAllCardPreviews();
+    activeDetailProjectId = key;
 
-    if (detailView.hidden) {
+    const wasHidden = detailView.hidden;
+    if (wasHidden) {
       returnState = {
         scrollY: window.scrollY,
         tab: activeTabName,
@@ -3515,146 +3713,182 @@
       };
     }
 
-    detailRenderSeq += 1;
-    const seq = detailRenderSeq;
-    currentImages = [];
-    currentImageIndex = 0;
+    const sourceCardImg = document.querySelector(
+      `.project-card[data-project-id="${key}"] .project-cover-img`
+    );
+    const hasLiveSourceCover = Boolean(
+      wasHidden &&
+        sourceCardImg &&
+        sourceCardImg.complete &&
+        sourceCardImg.naturalWidth > 0 &&
+        sourceCardImg.getBoundingClientRect().width > 0
+    );
 
-    if (detailCrumb) detailCrumb.textContent = data.title;
-    if (detailCategory) detailCategory.textContent = data.category || '';
-    if (detailTitle) detailTitle.textContent = data.title;
+    const populateDetailDom = () => {
+      detailRenderSeq += 1;
+      const seq = detailRenderSeq;
+      currentImages = [];
+      currentImageIndex = 0;
 
-    if (detailRole) {
-      if (data.role) {
-        detailRole.textContent = data.role;
-        detailRole.hidden = false;
-      } else {
-        detailRole.textContent = '';
-        detailRole.hidden = true;
+      if (detailCrumb) detailCrumb.textContent = data.title;
+      if (detailCategory) detailCategory.textContent = data.category || '';
+      if (detailTitle) detailTitle.textContent = data.title;
+
+      if (detailRole) {
+        if (data.role) {
+          detailRole.textContent = data.role;
+          detailRole.hidden = false;
+        } else {
+          detailRole.textContent = '';
+          detailRole.hidden = true;
+        }
       }
-    }
 
-    if (detailContext) detailContext.textContent = data.context || data.cardSummary;
+      if (detailContext) detailContext.textContent = data.context || data.cardSummary;
 
-    if (detailFlowBlock && detailFlow) {
-      if (data.flow) {
-        detailFlow.textContent = data.flow;
-        detailFlowBlock.hidden = false;
-      } else {
-        detailFlowBlock.hidden = true;
+      if (detailFlowBlock && detailFlow) {
+        if (data.flow) {
+          detailFlow.textContent = data.flow;
+          detailFlowBlock.hidden = false;
+        } else {
+          detailFlowBlock.hidden = true;
+        }
       }
-    }
 
-    if (detailFeaturesHeading) {
-      detailFeaturesHeading.textContent = data.featuresHeading || 'Fitur Utama';
-    }
+      if (detailFeaturesHeading) {
+        detailFeaturesHeading.textContent = data.featuresHeading || 'Fitur Utama';
+      }
 
-    if (detailFeatures) {
-      detailFeatures.innerHTML = (data.features || [])
-        .map((item) => `<li>${item}</li>`)
-        .join('');
-    }
+      if (detailFeatures) {
+        detailFeatures.innerHTML = (data.features || [])
+          .map((item) => `<li>${item}</li>`)
+          .join('');
+      }
 
-    if (detailTech) {
-      detailTech.innerHTML = (data.tech || [])
-        .map((item) => `<span class="detail-tech-chip">${item}</span>`)
-        .join('');
-    }
+      if (detailTech) {
+        detailTech.innerHTML = (data.tech || [])
+          .map((item) => `<span class="detail-tech-chip">${item}</span>`)
+          .join('');
+      }
 
-    if (detailActions) {
-      const hasExternal = Array.isArray(data.actions) && data.actions.length > 0;
-      const parts = [];
+      if (detailActions) {
+        const hasExternal = Array.isArray(data.actions) && data.actions.length > 0;
+        const parts = [];
 
-      if (hasExternal) {
-        const primaryAct = data.actions.find((a) => a.primary);
-        const secondaryActs = data.actions.filter((a) => !a.primary);
+        if (hasExternal) {
+          const primaryAct = data.actions.find((a) => a.primary);
+          const secondaryActs = data.actions.filter((a) => !a.primary);
 
-        if (primaryAct) {
+          if (primaryAct) {
+            parts.push(
+              `<a class="btn btn-primary" href="${primaryAct.href}" target="_blank" rel="noopener noreferrer">${primaryAct.label}</a>`
+            );
+          }
           parts.push(
-            `<a class="btn btn-primary" href="${primaryAct.href}" target="_blank" rel="noopener noreferrer">${primaryAct.label}</a>`
+            `<button type="button" class="btn btn-secondary" data-discuss-project="${data.id}">Bahas proyek ini</button>`
+          );
+          secondaryActs.forEach((act) => {
+            parts.push(
+              `<a class="btn btn-ghost" href="${act.href}" target="_blank" rel="noopener noreferrer">${act.label}</a>`
+            );
+          });
+        } else {
+          parts.push(
+            `<button type="button" class="btn btn-primary" data-discuss-project="${data.id}">Bahas proyek ini</button>`
           );
         }
-        parts.push(
-          `<button type="button" class="btn btn-secondary" data-discuss-project="${data.id}">Bahas proyek ini</button>`
-        );
-        secondaryActs.forEach((act) => {
-          parts.push(
-            `<a class="btn btn-ghost" href="${act.href}" target="_blank" rel="noopener noreferrer">${act.label}</a>`
-          );
-        });
-      } else {
-        parts.push(
-          `<button type="button" class="btn btn-primary" data-discuss-project="${data.id}">Bahas proyek ini</button>`
-        );
+
+        detailActions.innerHTML = parts.join('');
+        detailActions.hidden = false;
       }
 
-      detailActions.innerHTML = parts.join('');
-      detailActions.hidden = false;
-    }
-
-    // Mount BMC QualityHub document search simulation only on BMC QualityHub
-    mountBmcSimulation(key === 'bmc-qualityhub');
-
-    // Hide visual area cleanly until this project's images resolve (prevents stale previous images)
-    if (detailVisual) detailVisual.hidden = true;
-    if (detailGrid) detailGrid.classList.add('is-text-only');
-    if (detailGallery) {
-      detailGallery.innerHTML = '';
-      detailGallery.hidden = true;
-    }
-    if (detailImage) {
-      detailImage.removeAttribute('src');
-      detailImage.alt = '';
-    }
-
-    detailView.hidden = false;
-    detailView.scrollTop = 0;
-    document.body.classList.add('detail-open');
-
-    if (pushHash) {
-      history.pushState({ project: key }, '', `#proyek/${key}`);
-    }
-
-    detailBackBtn?.focus({ preventScroll: true });
-
-    // Resolve static or drop-in folder screenshots asynchronously with race-condition guard
-    resolveProjectMedia(data).then((images) => {
-      if (seq !== detailRenderSeq || detailView.hidden) return;
-      currentImages = images;
-      if (!images.length) {
-        if (detailVisual) detailVisual.hidden = true;
-        if (detailGrid) detailGrid.classList.add('is-text-only');
-        return;
-      }
-
-      if (detailVisual) detailVisual.hidden = false;
-      if (detailGrid) detailGrid.classList.remove('is-text-only');
-      setActiveDetailImage(0);
+      // Mount BMC QualityHub document search simulation only on BMC QualityHub
+      mountBmcSimulation(key === 'bmc-qualityhub');
 
       if (detailGallery) {
-        if (images.length > 1) {
-          detailGallery.innerHTML = '';
-          images.forEach((item, idx) => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = `gallery-thumb${idx === 0 ? ' is-active' : ''}`;
-            btn.setAttribute('aria-label', `Lihat ${item.label}`);
-            const thumbImg = document.createElement('img');
-            thumbImg.src = item.src;
-            thumbImg.alt = item.label;
-            btn.appendChild(thumbImg);
-            btn.addEventListener('click', () => {
-              setActiveDetailImage(idx);
-              openLightbox(idx);
-            });
-            detailGallery.appendChild(btn);
-          });
-          detailGallery.hidden = false;
-        } else {
-          detailGallery.hidden = true;
+        detailGallery.innerHTML = '';
+        detailGallery.hidden = true;
+      }
+
+      if (hasLiveSourceCover && detailImage && detailVisual) {
+        // Seed immediately from card cover so View Transition can morph smoothly without waiting
+        detailImage.src = sourceCardImg.src;
+        detailImage.alt = `Tampilan aplikasi ${data.title}`;
+        detailVisual.hidden = false;
+        if (detailGrid) detailGrid.classList.remove('is-text-only');
+      } else {
+        if (detailVisual) detailVisual.hidden = true;
+        if (detailGrid) detailGrid.classList.add('is-text-only');
+        if (detailImage) {
+          detailImage.removeAttribute('src');
+          detailImage.alt = '';
         }
       }
-    });
+
+      detailView.hidden = false;
+      detailView.scrollTop = 0;
+      document.body.classList.add('detail-open');
+
+      if (pushHash) {
+        history.pushState({ project: key }, '', `#proyek/${key}`);
+      }
+
+      // Resolve static or drop-in folder screenshots asynchronously with race-condition guard
+      resolveProjectMedia(data).then((images) => {
+        if (seq !== detailRenderSeq || detailView.hidden) return;
+        currentImages = images;
+        if (!images.length) {
+          if (detailVisual) detailVisual.hidden = true;
+          if (detailGrid) detailGrid.classList.add('is-text-only');
+          return;
+        }
+
+        if (detailVisual) detailVisual.hidden = false;
+        if (detailGrid) detailGrid.classList.remove('is-text-only');
+        setActiveDetailImage(0);
+
+        if (detailGallery) {
+          if (images.length > 1) {
+            detailGallery.innerHTML = '';
+            images.forEach((item, idx) => {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = `gallery-thumb${idx === 0 ? ' is-active' : ''}`;
+              btn.setAttribute('aria-label', `Lihat ${item.label}`);
+              const thumbImg = document.createElement('img');
+              thumbImg.src = item.src;
+              thumbImg.alt = item.label;
+              btn.appendChild(thumbImg);
+              btn.addEventListener('click', () => {
+                setActiveDetailImage(idx);
+                openLightbox(idx);
+              });
+              detailGallery.appendChild(btn);
+            });
+            detailGallery.hidden = false;
+          } else {
+            detailGallery.hidden = true;
+          }
+        }
+      });
+    };
+
+    if (document.startViewTransition && !reducedMotion && hasLiveSourceCover && detailImage) {
+      sourceCardImg.style.viewTransitionName = 'project-hero-morph';
+      const vt = document.startViewTransition(() => {
+        sourceCardImg.style.viewTransitionName = '';
+        populateDetailDom();
+        detailImage.style.viewTransitionName = 'project-hero-morph';
+      });
+      vt.finished.finally(() => {
+        sourceCardImg.style.viewTransitionName = '';
+        detailImage.style.viewTransitionName = '';
+        detailBackBtn?.focus({ preventScroll: true });
+      });
+    } else {
+      populateDetailDom();
+      detailBackBtn?.focus({ preventScroll: true });
+    }
   };
 
   const closeProjectDetail = ({
@@ -3664,26 +3898,62 @@
   } = {}) => {
     if (!detailView || detailView.hidden) return;
     if (lightbox?.open) lightbox.close();
-    detailRenderSeq += 1;
-    detailView.hidden = true;
-    document.body.classList.remove('detail-open');
-    mountBmcSimulation(false);
 
-    if (updateHash && window.location.hash.startsWith('#proyek/')) {
-      history.replaceState(null, '', '#portofolio');
-    }
+    const targetCardImg = activeDetailProjectId
+      ? document.querySelector(
+          `.project-card[data-project-id="${activeDetailProjectId}"] .project-cover-img`
+        )
+      : null;
+    const canMorphBack = Boolean(
+      document.startViewTransition &&
+        !reducedMotion &&
+        detailImage &&
+        detailVisual &&
+        !detailVisual.hidden &&
+        targetCardImg
+    );
 
-    if (restoreScroll) {
-      activateTab(returnState.tab || 'proyek');
-      window.scrollTo({ top: returnState.scrollY || 0, behavior: 'auto' });
-    }
+    const applyCloseDom = () => {
+      detailRenderSeq += 1;
+      detailView.hidden = true;
+      document.body.classList.remove('detail-open');
+      mountBmcSimulation(false);
 
-    if (
-      restoreFocus &&
-      returnState.triggerEl &&
-      typeof returnState.triggerEl.focus === 'function'
-    ) {
-      returnState.triggerEl.focus({ preventScroll: true });
+      if (updateHash && window.location.hash.startsWith('#proyek/')) {
+        history.replaceState(null, '', '#portofolio');
+      }
+
+      if (restoreScroll) {
+        activateTab(returnState.tab || 'proyek');
+        window.scrollTo({ top: returnState.scrollY || 0, behavior: 'auto' });
+      }
+    };
+
+    const restoreFocusTarget = () => {
+      if (
+        restoreFocus &&
+        returnState.triggerEl &&
+        typeof returnState.triggerEl.focus === 'function'
+      ) {
+        returnState.triggerEl.focus({ preventScroll: true });
+      }
+    };
+
+    if (canMorphBack) {
+      detailImage.style.viewTransitionName = 'project-hero-morph';
+      const vt = document.startViewTransition(() => {
+        detailImage.style.viewTransitionName = '';
+        applyCloseDom();
+        targetCardImg.style.viewTransitionName = 'project-hero-morph';
+      });
+      vt.finished.finally(() => {
+        detailImage.style.viewTransitionName = '';
+        targetCardImg.style.viewTransitionName = '';
+        restoreFocusTarget();
+      });
+    } else {
+      applyCloseDom();
+      restoreFocusTarget();
     }
   };
 
@@ -4397,7 +4667,7 @@
 
     const smokeLoop = () => {
       if (!smokeRunning) return;
-      drawSmokeFrame(true);
+      if (!isThemeTransitioning) drawSmokeFrame(true);
       smokeRaf = requestAnimationFrame(smokeLoop);
     };
 
@@ -4776,6 +5046,10 @@
     const step = (now) => {
       rafId = 0;
       if (!inViewport || document.hidden) return;
+      if (isThemeTransitioning) {
+        rafId = requestAnimationFrame(step);
+        return;
+      }
 
       const t = (now - startTime) * 0.001;
 
@@ -4911,16 +5185,415 @@
   };
 
   /* =========================================================
+     MICRO-INTERACTIONS: SCROLL PROGRESS, MAGNETIC CTAs, STATS COUNT-UP
+     ========================================================= */
+  const initMicroInteractions = () => {
+    // 1. Top 2px GPU-accelerated scroll progress bar
+    const progressEl = document.getElementById('scroll-progress');
+    if (progressEl) {
+      let ticking = false;
+      const syncProgress = () => {
+        ticking = false;
+        const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        const ratio = Math.max(0, Math.min(1, window.scrollY / maxScroll));
+        progressEl.style.transform = `scaleX(${ratio.toFixed(4)})`;
+      };
+      window.addEventListener(
+        'scroll',
+        () => {
+          if (!ticking) {
+            ticking = true;
+            requestAnimationFrame(syncProgress);
+          }
+        },
+        { passive: true }
+      );
+      window.addEventListener('resize', syncProgress, { passive: true });
+      syncProgress();
+    }
+
+    // 2. Subtle magnetic attraction on primary CTA buttons (desktop fine pointer only)
+    if (supportsFineHover && !reducedMotion) {
+      const magButtons = document.querySelectorAll(
+        '.hero-actions .btn, .spotlight-actions .btn, .back-to-top'
+      );
+      magButtons.forEach((btn) => {
+        btn.addEventListener(
+          'pointermove',
+          (event) => {
+            const rect = btn.getBoundingClientRect();
+            const dx = ((event.clientX - rect.left) / rect.width - 0.5) * 10;
+            const dy = ((event.clientY - rect.top) / rect.height - 0.5) * 8;
+            btn.style.transform = `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0)`;
+          },
+          { passive: true }
+        );
+        btn.addEventListener('pointerleave', () => {
+          btn.style.transform = '';
+        });
+      });
+    }
+
+    // 3. One-time animated count-up for the 3 stat cards when scrolled into view
+    const statsGrid = document.querySelector('.stats-grid');
+    if (statsGrid && !reducedMotion) {
+      const values = [...statsGrid.querySelectorAll('.stat-value')];
+      let counted = false;
+      const runCountUp = () => {
+        if (counted) return;
+        counted = true;
+        values.forEach((el) => {
+          const rawText = el.textContent.trim();
+          const hasComma = rawText.includes(',');
+          const target = parseFloat(rawText.replace(',', '.'));
+          if (Number.isNaN(target)) return;
+          const decimals = hasComma ? (rawText.split(',')[1] || '').length : 0;
+          const start = performance.now();
+          const duration = 740;
+
+          const step = (now) => {
+            const p = Math.min(1, (now - start) / duration);
+            const eased = 1 - Math.pow(1 - p, 3);
+            const cur = target * eased;
+            el.textContent =
+              decimals > 0
+                ? cur.toFixed(decimals).replace('.', ',')
+                : String(Math.round(cur));
+            if (p < 1) {
+              requestAnimationFrame(step);
+            } else {
+              el.textContent = rawText;
+            }
+          };
+          requestAnimationFrame(step);
+        });
+      };
+
+      const obs = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((e) => e.isIntersecting)) {
+            runCountUp();
+            obs.disconnect();
+          }
+        },
+        { threshold: 0.3 }
+      );
+      obs.observe(statsGrid);
+    }
+    // 4. Quick Copy Email + Glass Toast Notification
+    const toastEl = document.getElementById('site-toast');
+    let toastTimer = 0;
+    const showToast = (msg) => {
+      if (!toastEl) return;
+      toastEl.textContent = msg;
+      toastEl.classList.add('is-visible');
+      window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => {
+        toastEl.classList.remove('is-visible');
+      }, 2400);
+    };
+
+    const copyEmailBtn = document.getElementById('copy-email-btn');
+    if (copyEmailBtn) {
+      copyEmailBtn.addEventListener('click', async () => {
+        const text = copyEmailBtn.dataset.copyText || 'raffikuldwi@gmail.com';
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+          }
+          uiSound.playTick();
+          showToast('Email disalin ke clipboard');
+        } catch (_) {
+          showToast('Gagal menyalin email');
+        }
+      });
+    }
+
+    // 5. Lightbox keyboard arrows + mobile horizontal swipe + smooth crossfade
+    if (lightbox) {
+      document.addEventListener('keydown', (event) => {
+        if (!lightbox.open || currentImages.length < 2) return;
+        if (event.key === 'ArrowRight') {
+          event.preventDefault();
+          uiSound.playTick();
+          renderLightboxImage(currentImageIndex + 1, { animate: true });
+        } else if (event.key === 'ArrowLeft') {
+          event.preventDefault();
+          uiSound.playTick();
+          renderLightboxImage(currentImageIndex - 1, { animate: true });
+        }
+      });
+
+      let touchStartX = 0;
+      let touchStartY = 0;
+      lightbox.addEventListener(
+        'touchstart',
+        (event) => {
+          if (!event.touches || event.touches.length !== 1) return;
+          touchStartX = event.touches[0].clientX;
+          touchStartY = event.touches[0].clientY;
+        },
+        { passive: true }
+      );
+
+      lightbox.addEventListener(
+        'touchend',
+        (event) => {
+          if (!event.changedTouches || event.changedTouches.length !== 1 || currentImages.length < 2) return;
+          const dx = event.changedTouches[0].clientX - touchStartX;
+          const dy = event.changedTouches[0].clientY - touchStartY;
+          if (Math.abs(dx) >= 44 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+            renderLightboxImage(currentImageIndex + (dx < 0 ? 1 : -1), { animate: true });
+          }
+        },
+        { passive: true }
+      );
+    }
+  };
+
+  /* =========================================================
+     INTERACTIVE COMMAND PALETTE (CTRL+K / CMD+K)
+     ========================================================= */
+  const initCommandPalette = () => {
+    const dialog = document.getElementById('cmd-palette');
+    const openBtn = document.getElementById('cmd-open-btn');
+    const input = document.getElementById('cmd-input');
+    const resultsEl = document.getElementById('cmd-results');
+    if (!dialog || !input || !resultsEl) return;
+
+    const buildCommands = () => [
+      {
+        group: 'Navigasi',
+        title: 'Beranda',
+        sub: 'Kembali ke layar utama dan kartu identitas',
+        hint: '#beranda',
+        keywords: 'home hero beranda awal',
+        run: () => navigateToSection('beranda')
+      },
+      {
+        group: 'Navigasi',
+        title: 'Tentang Saya',
+        sub: 'Profil, pendidikan Universitas Esa Unggul & SchoolSafe',
+        hint: '#tentang',
+        keywords: 'about profil pendidikan esa unggul statistik',
+        run: () => navigateToSection('tentang')
+      },
+      {
+        group: 'Navigasi',
+        title: 'Portofolio & Teknologi',
+        sub: 'Jelajahi 6 proyek dan stack Laravel / PHP',
+        hint: '#portofolio',
+        keywords: 'proyek project portfolio teknologi tech stack',
+        run: () => navigateToSection('portofolio')
+      },
+      {
+        group: 'Navigasi',
+        title: 'Kontak',
+        sub: 'Kirim pesan via WhatsApp atau Email',
+        hint: '#kontak',
+        keywords: 'contact hubungi pesan wa email',
+        run: () => navigateToSection('kontak')
+      },
+      ...PROJECTS.map((p) => ({
+        group: 'Studi Kasus',
+        title: p.title,
+        sub: p.category,
+        hint: 'Detail',
+        keywords: `${p.title} ${p.category} ${p.tech.join(' ')}`,
+        run: () => openProjectDetail(p.id, { pushHash: true })
+      })),
+      {
+        group: 'Aksi Cepat',
+        title:
+          document.documentElement.dataset.theme === 'light'
+            ? 'Aktifkan Mode Malam (Gelap)'
+            : 'Aktifkan Mode Pagi (Terang)',
+        sub: 'Ganti suasana langit malam ↔ pegunungan pagi',
+        hint: 'Tema',
+        keywords: 'theme tema dark light gelap terang lampu',
+        run: () => {
+          const lamp = document.getElementById('theme-lamp-btn');
+          if (lamp) lamp.click();
+        }
+      },
+      {
+        group: 'Aksi Cepat',
+        title: uiSound.enabled ? 'Matikan Suara Antarmuka' : 'Aktifkan Suara Antarmuka',
+        sub: 'Efek suara klik halus berbasis Web Audio API',
+        hint: 'Audio',
+        keywords: 'sound audio suara mute unmute',
+        run: () => uiSound.toggle()
+      },
+      {
+        group: 'Aksi Cepat',
+        title: 'Buka CV (PDF)',
+        sub: 'CV_Dwi_Raffikul_Rahman.pdf',
+        hint: 'PDF ↗',
+        keywords: 'cv resume pdf curriculum vitae',
+        run: () => window.open('assets/CV_Dwi_Raffikul_Rahman.pdf', '_blank', 'noopener,noreferrer')
+      },
+      {
+        group: 'Aksi Cepat',
+        title: 'Hubungi via WhatsApp',
+        sub: '0812 8333 2378',
+        hint: 'WA ↗',
+        keywords: 'whatsapp wa chat telepon',
+        run: () => window.open('https://wa.me/6281283332378', '_blank', 'noopener,noreferrer')
+      },
+      {
+        group: 'Aksi Cepat',
+        title: 'Buka Profil GitHub',
+        sub: 'github.com/imKul7',
+        hint: 'GitHub ↗',
+        keywords: 'github repo kode source',
+        run: () => window.open('https://github.com/imKul7', '_blank', 'noopener,noreferrer')
+      }
+    ];
+
+    let filtered = [];
+    let selectedIndex = 0;
+
+    const renderList = (query = '') => {
+      const q = query.trim().toLowerCase();
+      const all = buildCommands();
+      filtered = q
+        ? all.filter((item) =>
+            `${item.title} ${item.sub} ${item.group} ${item.keywords}`.toLowerCase().includes(q)
+          )
+        : all;
+
+      selectedIndex = 0;
+      resultsEl.innerHTML = '';
+
+      if (!filtered.length) {
+        const empty = document.createElement('p');
+        empty.className = 'cmd-empty';
+        empty.textContent = 'Perintah tidak ditemukan.';
+        resultsEl.appendChild(empty);
+        return;
+      }
+
+      let lastGroup = '';
+      filtered.forEach((cmd, idx) => {
+        if (cmd.group !== lastGroup) {
+          lastGroup = cmd.group;
+          const label = document.createElement('div');
+          label.className = 'cmd-group-label';
+          label.textContent = lastGroup;
+          resultsEl.appendChild(label);
+        }
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `cmd-item${idx === 0 ? ' is-selected' : ''}`;
+        btn.setAttribute('role', 'option');
+        btn.setAttribute('aria-selected', String(idx === 0));
+        btn.dataset.cmdIndex = String(idx);
+        btn.innerHTML =
+          `<span class="cmd-item-main">` +
+          `<span class="cmd-item-title">${cmd.title}</span>` +
+          `<span class="cmd-item-sub">${cmd.sub}</span>` +
+          `</span>` +
+          `<span class="cmd-item-hint">${cmd.hint}</span>`;
+
+        btn.addEventListener('mouseenter', () => setSelected(idx));
+        btn.addEventListener('click', () => executeItem(idx));
+        resultsEl.appendChild(btn);
+      });
+    };
+
+    const setSelected = (idx) => {
+      if (!filtered.length) return;
+      selectedIndex = (idx + filtered.length) % filtered.length;
+      const items = resultsEl.querySelectorAll('.cmd-item');
+      items.forEach((el, i) => {
+        const active = i === selectedIndex;
+        el.classList.toggle('is-selected', active);
+        el.setAttribute('aria-selected', String(active));
+        if (active) el.scrollIntoView({ block: 'nearest' });
+      });
+    };
+
+    const closePalette = () => {
+      if (dialog.open) dialog.close();
+    };
+
+    const executeItem = (idx) => {
+      const cmd = filtered[idx];
+      if (!cmd) return;
+      uiSound.playTick();
+      closePalette();
+      cmd.run();
+    };
+
+    const openPalette = () => {
+      if (dialog.open) return;
+      input.value = '';
+      renderList('');
+      uiSound.playPaletteOpen();
+      if (typeof dialog.showModal === 'function') {
+        dialog.showModal();
+      } else {
+        dialog.setAttribute('open', '');
+      }
+      requestAnimationFrame(() => input.focus());
+    };
+
+    if (openBtn) openBtn.addEventListener('click', openPalette);
+
+    input.addEventListener('input', () => renderList(input.value));
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        setSelected(selectedIndex + 1);
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        setSelected(selectedIndex - 1);
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        executeItem(selectedIndex);
+      }
+    });
+
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) closePalette();
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        if (dialog.open) {
+          closePalette();
+        } else {
+          openPalette();
+        }
+      }
+    });
+  };
+
+  /* =========================================================
      INIT ALL
      ========================================================= */
   const yearEl = document.getElementById('year');
   if (yearEl) yearEl.textContent = String(new Date().getFullYear());
 
+  uiSound.init();
   renderCatalogAndStats();
   initUniversityLogo();
   initCustomIconSlots();
   initScrollParallaxAndExplodedView();
   initMagneticHeroTitle();
+  initMicroInteractions();
+  initCommandPalette();
   initProjectCardExperience();
   initParticlesAndMeteors();
   initMorningScene();
