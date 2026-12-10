@@ -412,7 +412,12 @@
         };
         const tile = document.createElement('div');
         tile.className = 'tech-tile';
-        tile.innerHTML = `<span class="tech-badge ${meta.cls}">${meta.code}</span><strong>${name}</strong><small>${meta.note}</small>`;
+        const slug = name
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '');
+        const iconKey = slug === 'laravel' ? 'laravel' : `tech-${slug}`;
+        tile.innerHTML = `<span class="tech-badge ${meta.cls}" data-custom-icon="${iconKey}">${meta.code}</span><strong>${name}</strong><small>${meta.note}</small>`;
         techGrid.appendChild(tile);
       });
     }
