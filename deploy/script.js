@@ -2999,11 +2999,25 @@
      6. SLIDING NAVBAR INDICATOR, UNIFIED TARGET SCROLL & REVEAL
      ========================================================= */
   const initNavigationAndReveal = () => {
+    const siteHeader = document.getElementById('site-header');
     const capsule = document.getElementById('nav-capsule');
     const indicator = document.getElementById('nav-indicator');
     const navLinks = [...document.querySelectorAll('.nav-link')];
     const sections = [...document.querySelectorAll('main > section[id]')];
     const validSectionIds = new Set(sections.map((s) => s.id));
+
+    let isHeaderCompact = false;
+    const syncHeaderCompact = () => {
+      if (!siteHeader) return;
+      const y = window.scrollY;
+      // Hysteresis prevents rapid toggle jitter near the threshold
+      const nextCompact = isHeaderCompact ? y > 24 : y > 48;
+      if (nextCompact !== isHeaderCompact) {
+        isHeaderCompact = nextCompact;
+        siteHeader.classList.toggle('is-scrolled', isHeaderCompact);
+      }
+    };
+    syncHeaderCompact();
 
     let currentSection = 'beranda';
     let programmaticSeq = 0;
@@ -3205,6 +3219,7 @@
     window.addEventListener(
       'scroll',
       () => {
+        syncHeaderCompact();
         if (isProgrammaticScroll) {
           // Keep extending short idle-settle timer while smooth scroll is actively moving
           window.clearTimeout(settleFallbackTimer);
@@ -4465,12 +4480,391 @@
   };
 
   /* =========================================================
+     DROP-IN UNIVERSITY LOGO LOADER (assets/logo-esa-unggul.*)
+     ========================================================= */
+  const initUniversityLogo = async () => {
+    const slot = document.getElementById('ueu-logo-slot');
+    const img = document.getElementById('ueu-logo-img');
+    if (!slot || !img) return;
+    const candidates = [
+      'assets/logo-esa-unggul.webp',
+      'assets/logo-esa-unggul.png',
+      'assets/logo-esa-unggul.svg',
+      'assets/logo-esa-unggul.jpg'
+    ];
+    for (const src of candidates) {
+      const ok = await probeImage(src);
+      if (ok) {
+        img.src = ok;
+        img.hidden = false;
+        const fallback = slot.querySelector('.ueu-fallback-icon');
+        if (fallback) fallback.style.display = 'none';
+        slot.classList.add('has-logo');
+        return;
+      }
+    }
+  };
+
+  /* =========================================================
+     MULTI-LAYER SCROLL PARALLAX & 3D EXPLODED VIEW CONTROLLER
+     ========================================================= */
+  const initScrollParallaxAndExplodedView = () => {
+    if (reducedMotion) return;
+
+    const rootStyle = document.documentElement.style;
+    const showcase = document.getElementById('schoolsafe-exploded');
+    const stage = document.getElementById('exploded-stage');
+    const toggleBtn = document.getElementById('exploded-toggle-btn');
+    const toggleLabel = document.getElementById('exploded-toggle-label');
+
+    let curScrollRatio = 0;
+    let targetScrollRatio = 0;
+    let curExp = 0;
+    let targetExp = 0;
+    let curRx = 0;
+    let curRy = 0;
+    let targetRx = 0;
+    let targetRy = 0;
+    let manualState = null; // null = auto scroll-driven, true = forced exploded, false = forced stacked
+    let rafId = 0;
+
+    const updateToggleUi = (isExpanded) => {
+      if (toggleBtn) toggleBtn.setAttribute('aria-pressed', String(isExpanded));
+      if (toggleLabel) toggleLabel.textContent = isExpanded ? 'Rapatkan' : 'Urai lapisan';
+    };
+
+    const sampleScrollTargets = () => {
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      targetScrollRatio = Math.max(0, Math.min(1, window.scrollY / maxScroll));
+
+      if (showcase) {
+        if (manualState !== null) {
+          targetExp = manualState ? 1 : 0;
+        } else {
+          const rect = showcase.getBoundingClientRect();
+          const vh = window.innerHeight || 800;
+          // Smoothly explode as the panel rises from lower viewport into the reading sweet spot
+          const startY = vh * 0.94;
+          const endY = vh * 0.34;
+          const raw = (startY - rect.top) / Math.max(120, startY - endY);
+          targetExp = Math.max(0, Math.min(1, raw));
+          updateToggleUi(targetExp > 0.55);
+        }
+      }
+    };
+
+    const tick = () => {
+      rafId = 0;
+      curScrollRatio += (targetScrollRatio - curScrollRatio) * 0.12;
+      curExp += (targetExp - curExp) * 0.12;
+      curRx += (targetRx - curRx) * 0.14;
+      curRy += (targetRy - curRy) * 0.14;
+
+      // Apply multi-layer scroll parallax depths
+      const r = curScrollRatio;
+      rootStyle.setProperty('--px-far', `${(r * 18).toFixed(2)}px`);
+      rootStyle.setProperty('--px-mid', `${(r * 34).toFixed(2)}px`);
+      rootStyle.setProperty('--px-mist', `${(r * 24).toFixed(2)}px`);
+      rootStyle.setProperty('--px-near', `${(r * 54).toFixed(2)}px`);
+      rootStyle.setProperty('--px-sun', `${(r * 26).toFixed(2)}px`);
+      rootStyle.setProperty('--px-moon', `${(r * 30).toFixed(2)}px`);
+      rootStyle.setProperty('--px-glow-l', `${(r * -32).toFixed(2)}px`);
+      rootStyle.setProperty('--px-glow-r', `${(r * 28).toFixed(2)}px`);
+
+      if (showcase) {
+        showcase.style.setProperty('--exp', curExp.toFixed(4));
+        showcase.style.setProperty('--exp-rx', `${curRx.toFixed(2)}deg`);
+        showcase.style.setProperty('--exp-ry', `${curRy.toFixed(2)}deg`);
+      }
+
+      const settled =
+        Math.abs(targetScrollRatio - curScrollRatio) < 0.0008 &&
+        Math.abs(targetExp - curExp) < 0.002 &&
+        Math.abs(targetRx - curRx) < 0.05 &&
+        Math.abs(targetRy - curRy) < 0.05;
+
+      if (!settled && !document.hidden) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    const wake = () => {
+      sampleScrollTargets();
+      if (!rafId && !document.hidden) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    window.addEventListener('scroll', wake, { passive: true });
+    window.addEventListener('resize', wake, { passive: true });
+
+    if (toggleBtn && showcase) {
+      toggleBtn.addEventListener('click', () => {
+        const currentlyExpanded = manualState !== null ? manualState : targetExp > 0.55;
+        manualState = !currentlyExpanded;
+        updateToggleUi(manualState);
+        wake();
+      });
+    }
+
+    if (stage && supportsFineHover) {
+      stage.addEventListener(
+        'pointermove',
+        (event) => {
+          const rect = stage.getBoundingClientRect();
+          const nx = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
+          const ny = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
+          targetRx = -ny * 5.5;
+          targetRy = nx * 6.5;
+          wake();
+        },
+        { passive: true }
+      );
+
+      stage.addEventListener('pointerleave', () => {
+        targetRx = 0;
+        targetRy = 0;
+        wake();
+      });
+    }
+
+    wake();
+  };
+
+  /* =========================================================
+     HERO MAGNETIC REPULSION & IDLE FLOATING TYPOGRAPHY
+     ========================================================= */
+  const initMagneticHeroTitle = () => {
+    const heading = document.getElementById('hero-heading');
+    const heroSection = document.getElementById('beranda');
+    if (!heading || reducedMotion) return;
+
+    const lines = [...heading.querySelectorAll('.title-main')];
+    if (!lines.length) return;
+
+    // Preserve full accessible sentence for screen readers while animating per-character spans
+    const fullText = lines.map((l) => l.textContent.trim()).join(' — ');
+    heading.setAttribute('aria-label', fullText);
+    heading.classList.add('is-magnetic');
+
+    const chars = [];
+    let globalIndex = 0;
+
+    lines.forEach((lineEl) => {
+      const words = lineEl.textContent.trim().split(/\s+/);
+      lineEl.textContent = '';
+      lineEl.setAttribute('aria-hidden', 'true');
+
+      words.forEach((word, wIdx) => {
+        const wordSpan = document.createElement('span');
+        wordSpan.className = 'mag-word';
+
+        [...word].forEach((ch) => {
+          const span = document.createElement('span');
+          span.className = 'mag-char';
+          span.textContent = ch;
+          wordSpan.appendChild(span);
+
+          chars.push({
+            el: span,
+            cx: 0,
+            cy: 0,
+            x: 0,
+            y: 0,
+            vx: 0,
+            vy: 0,
+            rot: 0,
+            vRot: 0,
+            scale: 1,
+            phase: globalIndex * 0.42,
+            freq: 1.55 + (globalIndex % 4) * 0.14,
+            amp: 2.8 + (globalIndex % 3) * 0.65
+          });
+          globalIndex += 1;
+        });
+
+        lineEl.appendChild(wordSpan);
+        if (wIdx < words.length - 1) {
+          const sp = document.createElement('span');
+          sp.className = 'mag-space';
+          sp.textContent = ' ';
+          lineEl.appendChild(sp);
+        }
+      });
+    });
+
+    const measureRestCenters = () => {
+      // Temporarily zero transforms to capture exact layout centers
+      chars.forEach((c) => {
+        c.el.style.transform = '';
+      });
+      const hRect = heading.getBoundingClientRect();
+      chars.forEach((c) => {
+        const r = c.el.getBoundingClientRect();
+        c.cx = r.left - hRect.left + r.width * 0.5;
+        c.cy = r.top - hRect.top + r.height * 0.5;
+      });
+    };
+
+    let pointerActive = false;
+    let pointerX = 0; // relative to heading
+    let pointerY = 0;
+    let inViewport = true;
+    let rafId = 0;
+    let startTime = performance.now();
+
+    const repelRadius = 138;
+    const maxPushX = 34;
+    const maxPushY = 28;
+
+    const step = (now) => {
+      rafId = 0;
+      if (!inViewport || document.hidden) return;
+
+      const t = (now - startTime) * 0.001;
+
+      for (let i = 0; i < chars.length; i += 1) {
+        const c = chars[i];
+        // Gentle ambient wave floating when idle
+        const floatY = Math.sin(t * c.freq + c.phase) * c.amp;
+        const floatRot = Math.cos(t * c.freq * 0.85 + c.phase) * 1.15;
+
+        let targetX = 0;
+        let targetY = floatY;
+        let targetRot = floatRot;
+        let targetScale = 1;
+
+        if (pointerActive) {
+          const dx = c.cx - pointerX;
+          const dy = c.cy - pointerY;
+          const dist = Math.hypot(dx, dy);
+          if (dist < repelRadius) {
+            const safeDist = Math.max(8, dist);
+            const strength = Math.pow(1 - dist / repelRadius, 1.5);
+            const nx = dx / safeDist;
+            const ny = dy / safeDist;
+            targetX = nx * strength * maxPushX;
+            targetY = floatY * (1 - strength * 0.7) + ny * strength * maxPushY;
+            targetRot = floatRot + nx * strength * 14;
+            targetScale = 1 + strength * 0.06;
+          }
+        }
+
+        // Tactile spring-damped motion
+        c.vx = (c.vx + (targetX - c.x) * 0.16) * 0.76;
+        c.vy = (c.vy + (targetY - c.y) * 0.16) * 0.76;
+        c.x += c.vx;
+        c.y += c.vy;
+
+        c.vRot = (c.vRot + (targetRot - c.rot) * 0.16) * 0.76;
+        c.rot += c.vRot;
+        c.scale += (targetScale - c.scale) * 0.18;
+
+        c.el.style.transform = `translate3d(${c.x.toFixed(2)}px, ${c.y.toFixed(2)}px, 0) rotate(${c.rot.toFixed(2)}deg) scale(${c.scale.toFixed(3)})`;
+      }
+
+      rafId = requestAnimationFrame(step);
+    };
+
+    const syncLoop = () => {
+      if (inViewport && !document.hidden) {
+        if (!rafId) rafId = requestAnimationFrame(step);
+      } else if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    if (supportsFineHover && heroSection) {
+      heroSection.addEventListener(
+        'pointermove',
+        (event) => {
+          const hRect = heading.getBoundingClientRect();
+          const relX = event.clientX - hRect.left;
+          const relY = event.clientY - hRect.top;
+          const insideField =
+            relX >= -repelRadius &&
+            relX <= hRect.width + repelRadius &&
+            relY >= -repelRadius &&
+            relY <= hRect.height + repelRadius;
+          pointerActive = insideField;
+          if (insideField) {
+            pointerX = relX;
+            pointerY = relY;
+          }
+        },
+        { passive: true }
+      );
+
+      heroSection.addEventListener('pointerleave', () => {
+        pointerActive = false;
+      });
+    }
+
+    const obs = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          inViewport = entry.isIntersecting;
+          syncLoop();
+        });
+      },
+      { threshold: 0.05 }
+    );
+    obs.observe(heroSection || heading);
+
+    window.addEventListener('resize', measureRestCenters, { passive: true });
+    document.addEventListener('visibilitychange', syncLoop);
+
+    measureRestCenters();
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(measureRestCenters);
+    }
+    syncLoop();
+  };
+
+  /* =========================================================
+     DROP-IN CUSTOM ICON SLOTS (assets/icons/<name>.*)
+     ========================================================= */
+  const initCustomIconSlots = () => {
+    const slots = [...document.querySelectorAll('[data-custom-icon]')];
+    if (!slots.length) return;
+    const exts = ['webp', 'png', 'svg', 'jpg'];
+
+    slots.forEach(async (slot) => {
+      const name = slot.getAttribute('data-custom-icon');
+      if (!name) return;
+      for (const ext of exts) {
+        const src = `assets/icons/${name}.${ext}`;
+        const ok = await probeImage(src);
+        if (ok) {
+          const img = document.createElement('img');
+          img.className = 'custom-slot-img';
+          img.src = ok;
+          img.alt = '';
+          img.decoding = 'async';
+          img.loading = 'lazy';
+          slot.querySelectorAll('svg').forEach((svg) => {
+            svg.style.display = 'none';
+          });
+          slot.appendChild(img);
+          slot.classList.add('has-custom-icon');
+          return;
+        }
+      }
+    });
+  };
+
+  /* =========================================================
      INIT ALL
      ========================================================= */
   const yearEl = document.getElementById('year');
   if (yearEl) yearEl.textContent = String(new Date().getFullYear());
 
   renderCatalogAndStats();
+  initUniversityLogo();
+  initCustomIconSlots();
+  initScrollParallaxAndExplodedView();
+  initMagneticHeroTitle();
   initProjectCardExperience();
   initParticlesAndMeteors();
   initMorningScene();
