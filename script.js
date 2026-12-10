@@ -5280,7 +5280,7 @@
       );
       obs.observe(statsGrid);
     }
-    // 4. Quick Copy Email + Glass Toast Notification
+    // 4. Quick Copy Email, Share Project Link & Glass Toast Notification
     const toastEl = document.getElementById('site-toast');
     let toastTimer = 0;
     const showToast = (msg) => {
@@ -5293,28 +5293,97 @@
       }, 2400);
     };
 
+    const copyTextWithToast = async (text, successMsg) => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        uiSound.playTick();
+        showToast(successMsg);
+      } catch (_) {
+        showToast('Gagal menyalin ke clipboard');
+      }
+    };
+
     const copyEmailBtn = document.getElementById('copy-email-btn');
     if (copyEmailBtn) {
-      copyEmailBtn.addEventListener('click', async () => {
+      copyEmailBtn.addEventListener('click', () => {
         const text = copyEmailBtn.dataset.copyText || 'raffikuldwi@gmail.com';
-        try {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            await navigator.clipboard.writeText(text);
-          } else {
-            const ta = document.createElement('textarea');
-            ta.value = text;
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand('copy');
-            ta.remove();
-          }
-          uiSound.playTick();
-          showToast('Email disalin ke clipboard');
-        } catch (_) {
-          showToast('Gagal menyalin email');
+        copyTextWithToast(text, 'Email disalin ke clipboard');
+      });
+    }
+
+    const detailShareBtn = document.getElementById('detail-share-btn');
+    if (detailShareBtn) {
+      detailShareBtn.addEventListener('click', () => {
+        const slug = activeDetailProjectId ? `#proyek/${activeDetailProjectId}` : window.location.hash;
+        const shareUrl = `${window.location.origin}${window.location.pathname}${slug}`;
+        copyTextWithToast(shareUrl, 'Tautan proyek disalin');
+      });
+    }
+
+    // 4B. Portfolio stack filter pills (Semua / Laravel / React & API)
+    const filterWrap = document.getElementById('project-filters');
+    if (filterWrap) {
+      const filterBtns = [...filterWrap.querySelectorAll('.filter-pill')];
+      const matchesFilter = (project, filterKey) => {
+        if (!project || filterKey === 'all') return true;
+        if (filterKey === 'laravel') {
+          return project.tech.some((t) => /laravel/i.test(t));
         }
+        if (filterKey === 'react') {
+          return project.tech.some((t) => /react|node\.?js|express|sanctum/i.test(t));
+        }
+        return true;
+      };
+
+      // Sync exact badge counts from PROJECTS catalog
+      const allCount = PROJECTS.length;
+      const laravelCount = PROJECTS.filter((p) => matchesFilter(p, 'laravel')).length;
+      const reactCount = PROJECTS.filter((p) => matchesFilter(p, 'react')).length;
+      const cAll = document.getElementById('filter-count-all');
+      const cLaravel = document.getElementById('filter-count-laravel');
+      const cReact = document.getElementById('filter-count-react');
+      if (cAll) cAll.textContent = String(allCount);
+      if (cLaravel) cLaravel.textContent = String(laravelCount);
+      if (cReact) cReact.textContent = String(reactCount);
+
+      filterBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.filter || 'all';
+          uiSound.playTick();
+          stopAllCardPreviews();
+
+          filterBtns.forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-pressed', String(active));
+          });
+
+          const slots = [...document.querySelectorAll('#projects-grid .project-card-slot')];
+          let visibleIdx = 0;
+          slots.forEach((slot) => {
+            const proj = projectById[slot.dataset.projectId];
+            const show = matchesFilter(proj, key);
+            slot.hidden = !show;
+            if (show && !reducedMotion) {
+              slot.classList.remove('is-stagger-item');
+              slot.style.setProperty('--stagger', `${Math.min(visibleIdx * 42, 240)}ms`);
+              void slot.offsetWidth;
+              slot.classList.add('is-stagger-item');
+              visibleIdx += 1;
+            }
+          });
+        });
       });
     }
 

@@ -8,3 +8,7 @@ Thumbs.db
 *.bak.*
 *.backup
 *.backup-*
+
+# Skill & konfigurasi agen lokal
+.agents/
+skills-lock.json
