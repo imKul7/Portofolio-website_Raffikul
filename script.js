@@ -1801,11 +1801,97 @@
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const MAX_PARTICLES = 60;
+    const MAX_PARTICLES = 110;
     let width = 0;
     let height = 0;
     let particles = [];
     let rafId = 0;
+
+    // --- Blazing Fire Burst Whoosh SFX (supports optional assets/audio/fire.* + rich Web Audio fire jet) ---
+    let fireAudioCtx = null;
+    let customFireSrc = null;
+    (async () => {
+      for (const ext of ['mp3', 'm4a', 'ogg', 'wav', 'webm', 'aac', 'flac', 'opus']) {
+        const url = `assets/audio/fire.${ext}`;
+        try {
+          const res = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+          if (res.ok && !(res.headers.get('content-type') || '').includes('text/html')) {
+            customFireSrc = url;
+            break;
+          }
+        } catch (_) {}
+      }
+    })();
+
+    const playFireBurstSfx = () => {
+      if (customFireSrc) {
+        const a = new Audio(customFireSrc);
+        a.volume = 0.95;
+        a.playbackRate = 0.94 + Math.random() * 0.14;
+        a.play().catch(() => {});
+        return;
+      }
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!fireAudioCtx) {
+        try {
+          fireAudioCtx = new Ctx();
+        } catch (_) {
+          return;
+        }
+      }
+      if (fireAudioCtx.state === 'suspended') {
+        fireAudioCtx.resume().catch(() => {});
+      }
+      const actx = fireAudioCtx;
+      const now = actx.currentTime;
+      const dur = 0.42;
+
+      // 1. Roaring flame-jet whoosh (filtered turbulent noise burst)
+      const bufLen = Math.floor(actx.sampleRate * dur);
+      const buf = actx.createBuffer(1, bufLen, actx.sampleRate);
+      const data = buf.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < bufLen; i += 1) {
+        const white = Math.random() * 2 - 1;
+        // Brown/pink weighted roar + occasional bright crackle spike
+        lastOut = (lastOut + 0.08 * white) / 1.08;
+        const crackle = Math.random() < 0.008 ? (Math.random() * 2 - 1) * 0.85 : 0;
+        data[i] = Math.max(-1, Math.min(1, lastOut * 3.8 + white * 0.24 + crackle));
+      }
+      const src = actx.createBufferSource();
+      src.buffer = buf;
+
+      const bp = actx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(340, now);
+      bp.frequency.exponentialRampToValueAtTime(1250, now + 0.09);
+      bp.frequency.exponentialRampToValueAtTime(220, now + dur);
+      bp.Q.value = 1.1;
+
+      const gain = actx.createGain();
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.42, now + 0.045);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+      src.connect(bp);
+      bp.connect(gain);
+      gain.connect(actx.destination);
+      src.start(now);
+
+      // 2. Low combustion ignition thump ("WHOOSH-BOOM")
+      const thump = actx.createOscillator();
+      const thumpGain = actx.createGain();
+      thump.type = 'triangle';
+      thump.frequency.setValueAtTime(125, now);
+      thump.frequency.exponentialRampToValueAtTime(38, now + 0.24);
+      thumpGain.gain.setValueAtTime(0.28, now);
+      thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+      thump.connect(thumpGain);
+      thumpGain.connect(actx.destination);
+      thump.start(now);
+      thump.stop(now + 0.3);
+    };
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1827,11 +1913,57 @@
 
     const spawnBurst = (x, y, themeOverride, compact = false) => {
       if (reducedMotion || document.hidden) return;
+      const rawTheme = document.documentElement.dataset.theme;
       const theme =
         themeOverride ||
-        (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+        (rawTheme === 'light' ? 'light' : rawTheme === 'crimson' ? 'crimson' : 'dark');
 
-      if (theme === 'light') {
+      if (theme === 'crimson') {
+        // Crimson Mode: Blazing flame jet burst + shockwave ring + rising glowing embers + fire whoosh SFX
+        playFireBurstSfx();
+        particles.push({
+          kind: 'fireRing',
+          x,
+          y,
+          maxR: compact ? 36 : 56,
+          life: 0,
+          maxLife: 22
+        });
+
+        const flameCount = compact ? 10 : 16;
+        for (let i = 0; i < flameCount; i += 1) {
+          const spread = (Math.random() - 0.5) * Math.PI * 1.15;
+          const speed = (compact ? 1.4 : 2.1) + Math.random() * 2.6;
+          particles.push({
+            kind: 'flame',
+            x: x + (Math.random() - 0.5) * 14,
+            y: y + (Math.random() - 0.5) * 10,
+            vx: Math.sin(spread) * speed * 0.9,
+            vy: -(1.6 + Math.random() * 3.4),
+            radius: (compact ? 9 : 13) + Math.random() * 11,
+            wobblePhase: Math.random() * Math.PI * 2,
+            wobbleFreq: 0.16 + Math.random() * 0.12,
+            life: 0,
+            maxLife: 28 + Math.floor(Math.random() * 20)
+          });
+        }
+
+        const emberCount = compact ? 8 : 14;
+        for (let i = 0; i < emberCount; i += 1) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 2.0 + Math.random() * 3.6;
+          particles.push({
+            kind: 'fireEmber',
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 1.6,
+            size: 1.6 + Math.random() * 2.1,
+            life: 0,
+            maxLife: 32 + Math.floor(Math.random() * 22)
+          });
+        }
+      } else if (theme === 'light') {
         // Morning burst: 4-7 crisp close-up leaves popping outward then curving down
         const count = compact ? 4 : 5 + Math.floor(Math.random() * 3);
         const tones = ['#5a8268', '#779a74', '#c9a355'];
@@ -1916,7 +2048,62 @@
         }
         const alpha = progress < 0.15 ? progress / 0.15 : 1 - (progress - 0.15) / 0.85;
 
-        if (p.kind === 'leaf') {
+        if (p.kind === 'fireRing') {
+          const r = p.maxR * (0.2 + (1 - Math.pow(1 - progress, 3)) * 0.8);
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = Math.max(0, (1 - progress) * 0.85);
+          ctx.strokeStyle = progress < 0.45 ? '#fde047' : '#ef4444';
+          ctx.lineWidth = Math.max(1, (1 - progress) * 4.5);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        } else if (p.kind === 'flame') {
+          p.vx *= 0.96;
+          p.vy -= 0.05; // Buoyant hot air updraft
+          p.wobblePhase += p.wobbleFreq;
+          p.x += p.vx + Math.sin(p.wobblePhase) * 0.9;
+          p.y += p.vy;
+          const curR = p.radius * (1 - progress * 0.55);
+          const stretchY = 1.35 + progress * 0.45;
+
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.translate(p.x, p.y);
+          ctx.scale(1, stretchY);
+          const g = ctx.createRadialGradient(0, 0, curR * 0.1, 0, 0, curR);
+          const a = Math.max(0, (1 - progress) * 0.88);
+          if (progress < 0.35) {
+            g.addColorStop(0, `rgba(255, 250, 205, ${a.toFixed(3)})`);
+            g.addColorStop(0.38, `rgba(255, 145, 0, ${(a * 0.88).toFixed(3)})`);
+            g.addColorStop(0.75, `rgba(220, 38, 38, ${(a * 0.5).toFixed(3)})`);
+            g.addColorStop(1, 'rgba(127, 29, 29, 0)');
+          } else {
+            g.addColorStop(0, `rgba(255, 180, 40, ${(a * 0.9).toFixed(3)})`);
+            g.addColorStop(0.45, `rgba(239, 68, 68, ${(a * 0.72).toFixed(3)})`);
+            g.addColorStop(0.82, `rgba(153, 27, 27, ${(a * 0.28).toFixed(3)})`);
+            g.addColorStop(1, 'rgba(69, 10, 10, 0)');
+          }
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(0, 0, curR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (p.kind === 'fireEmber') {
+          p.vx *= 0.95;
+          p.vy -= 0.03;
+          p.x += p.vx + Math.sin(p.life * 0.22) * 0.4;
+          p.y += p.vy;
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = Math.max(0, alpha);
+          ctx.fillStyle = progress < 0.4 ? '#fef08a' : '#f97316';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * (1 - progress * 0.4), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (p.kind === 'leaf') {
           p.vy += p.gravity;
           p.vx *= 0.975;
           p.x += p.vx + Math.sin(p.life * 0.16) * 0.45;

@@ -6756,3 +6756,29 @@ html[data-theme="crimson"] .id-card-face::after {
     transparent 360deg
   );
 }
+
+/* Mangekyou Sharingan Custom Cursor (Crimson Mode Only on Desktop) */
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="crimson"],
+  html[data-theme="crimson"] body,
+  html[data-theme="crimson"] a,
+  html[data-theme="crimson"] button,
+  html[data-theme="crimson"] .project-card,
+  html[data-theme="crimson"] .tech-tile {
+    cursor: url("assets/icons/mangekyou-cursor.svg") 16 16, auto;
+  }
+
+  html[data-theme="crimson"] input,
+  html[data-theme="crimson"] textarea {
+    cursor: text;
+  }
+
+  html[data-theme="crimson"] .id-card-stage,
+  html[data-theme="crimson"] .id-card {
+    cursor: grab;
+  }
+
+  html[data-theme="crimson"] .id-card.is-dragging {
+    cursor: grabbing;
+  }
+}
