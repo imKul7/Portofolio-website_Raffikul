@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="description" content="Portofolio Dwi Raffikul Rahman — Mahasiswa Teknik Informatika Universitas Esa Unggul. Membangun aplikasi web dengan Laravel dan PHP: BMC QualityHub, Panitia Hub RT 03, SchoolSafe, StudyFlow, WorkoutApp, dan EduGate." />
-  <meta name="theme-color" content="#060912" />
+  <meta name="theme-color" content="#e7f0fa" />
   <meta property="og:title" content="Dwi Raffikul Rahman — Junior Web Developer" />
   <meta property="og:description" content="Portofolio aplikasi web Dwi Raffikul Rahman: BMC QualityHub, Panitia Hub RT 03, SchoolSafe, StudyFlow, WorkoutApp, dan EduGate." />
   <meta property="og:type" content="website" />
@@ -23,15 +23,15 @@
   <script>
     document.documentElement.classList.add('js');
     try {
-      var t = localStorage.getItem('drr_theme');
-      var theme = t === 'light' ? 'light' : t === 'crimson' ? 'crimson' : 'dark';
+      // Selalu mulai dari Mode Terang (Pagi) saat halaman dibuka; jangan langsung ke Mode Sharingan
+      var theme = 'light';
       document.documentElement.dataset.theme = theme;
+      if (localStorage.getItem('drr_theme') === 'crimson') {
+        localStorage.removeItem('drr_theme');
+      }
       var meta = document.querySelector('meta[name="theme-color"]');
       if (meta) {
-        meta.setAttribute(
-          'content',
-          theme === 'light' ? '#e7f0fa' : theme === 'crimson' ? '#0d0407' : '#060912'
-        );
+        meta.setAttribute('content', '#e7f0fa');
       }
 
       var params = new URLSearchParams(window.location.search);
@@ -46,7 +46,7 @@
         document.documentElement.classList.add('skip-intro');
       }
     } catch (_) {
-      document.documentElement.dataset.theme = 'dark';
+      document.documentElement.dataset.theme = 'light';
     }
   </script>
 </head>

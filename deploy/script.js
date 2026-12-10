@@ -2368,8 +2368,8 @@
     let phaseTimer = 0;
     const rawInitial = document.documentElement.dataset.theme;
     let currentTheme =
-      rawInitial === 'light' ? 'light' : rawInitial === 'crimson' ? 'crimson' : 'dark';
-    let lastNormalTheme = currentTheme === 'light' ? 'light' : 'dark';
+      rawInitial === 'dark' ? 'dark' : rawInitial === 'crimson' ? 'crimson' : 'light';
+    let lastNormalTheme = currentTheme === 'dark' ? 'dark' : 'light';
 
     const updateButtonA11y = (theme) => {
       const nextLabel =
@@ -2430,7 +2430,7 @@
         );
       }
 
-      if (persist) {
+      if (persist && currentTheme !== 'crimson') {
         try {
           localStorage.setItem(THEME_KEY, currentTheme);
         } catch (_) {}
@@ -2564,7 +2564,7 @@
     if (sharinganBtn) {
       sharinganBtn.addEventListener('click', () => {
         const enteringCrimson = currentTheme !== 'crimson';
-        const next = enteringCrimson ? 'crimson' : lastNormalTheme || 'dark';
+        const next = enteringCrimson ? 'crimson' : lastNormalTheme || 'light';
 
         if (!reducedMotion) {
           sharinganBtn.classList.remove('is-activating');

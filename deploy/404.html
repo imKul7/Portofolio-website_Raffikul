@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -12,9 +12,9 @@
   <script>
     try {
       var t = localStorage.getItem('drr_theme');
-      document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = t === 'dark' ? 'dark' : 'light';
     } catch (_) {
-      document.documentElement.dataset.theme = 'dark';
+      document.documentElement.dataset.theme = 'light';
     }
   </script>
   <style>
