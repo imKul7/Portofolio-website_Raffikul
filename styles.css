@@ -6369,3 +6369,390 @@ html[data-theme="light"] .tech-proj-pill:hover {
     mask-image: none;
   }
 }
+
+/* =========================================================
+   CRIMSON SHARINGAN MODE: NAVBAR EYE BUTTON & BLOOD SKY WORLD
+   ========================================================= */
+.theme-sharingan-btn {
+  position: relative;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(239, 68, 68, 0.34);
+  background: linear-gradient(180deg, rgba(28, 8, 14, 0.72) 0%, rgba(12, 3, 6, 0.84) 100%);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.44),
+    inset 0 1px 0 rgba(254, 202, 202, 0.18),
+    0 0 14px rgba(220, 38, 38, 0.2);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition:
+    transform 240ms ease,
+    border-color 260ms ease,
+    box-shadow 260ms ease,
+    background 260ms ease;
+}
+
+.theme-sharingan-btn:hover {
+  border-color: rgba(248, 113, 113, 0.78);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.5),
+    0 0 22px rgba(239, 68, 68, 0.48);
+  transform: scale(1.05);
+}
+
+.theme-sharingan-btn:focus-visible {
+  outline: 2px solid #ef4444;
+  outline-offset: 3px;
+}
+
+.sharingan-svg {
+  display: block;
+  filter: drop-shadow(0 0 6px rgba(220, 38, 38, 0.55));
+}
+
+.sharingan-rotor {
+  transform-origin: 24px 24px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sharingan-rotor {
+    animation: sharinganIdleSpin 12s linear infinite;
+  }
+
+  html[data-theme="crimson"] .sharingan-rotor {
+    animation-duration: 5.5s;
+  }
+
+  .theme-sharingan-btn.is-activating .sharingan-rotor {
+    animation: sharinganBurstSpin 520ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+  }
+}
+
+@keyframes sharinganIdleSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes sharinganBurstSpin {
+  from { transform: rotate(0deg) scale(0.92); }
+  50% { transform: rotate(380deg) scale(1.1); }
+  to { transform: rotate(720deg) scale(1); }
+}
+
+html[data-theme="light"] .theme-sharingan-btn {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(254, 242, 242, 0.74) 100%);
+  border-color: rgba(185, 28, 28, 0.28);
+  box-shadow: 0 10px 24px rgba(15, 33, 66, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+html[data-theme="crimson"] .theme-sharingan-btn {
+  border-color: rgba(248, 113, 113, 0.85);
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.58),
+    0 0 24px rgba(239, 68, 68, 0.65),
+    inset 0 1px 0 rgba(254, 202, 202, 0.32);
+}
+
+@media (max-width: 420px) {
+  .theme-sharingan-btn,
+  .theme-lamp-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .sharingan-svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .nav-group {
+    gap: 5px;
+  }
+}
+
+/* Crimson Stage Visibility & Tokens */
+.crimson-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  --crimson-scroll-fade: 1;
+  transition: opacity 760ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 760ms;
+}
+
+html[data-theme="crimson"] .night-stage,
+html[data-theme="crimson"] .morning-stage {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+html[data-theme="crimson"] .crimson-stage {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 760ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
+}
+
+.crimson-sky {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 74% 58% at 62% 18%, rgba(185, 28, 28, 0.42), transparent 68%),
+    radial-gradient(ellipse 65% 55% at 18% 12%, rgba(127, 29, 29, 0.34), transparent 72%),
+    linear-gradient(180deg, #27050c 0%, #150307 46%, #080204 100%);
+}
+
+.crimson-moon {
+  position: absolute;
+  left: 53%;
+  top: 12%;
+  width: clamp(78px, 7.6vw, 108px);
+  aspect-ratio: 1;
+  transform: translate3d(-50%, 0, 0);
+  translate: 0 var(--px-moon, 0px);
+  opacity: calc(0.95 * var(--crimson-scroll-fade, 1));
+  pointer-events: none;
+  z-index: 1;
+}
+
+.crimson-moon-halo {
+  position: absolute;
+  inset: -125%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgba(239, 68, 68, 0.44) 0%,
+    rgba(185, 28, 28, 0.22) 28%,
+    rgba(127, 29, 29, 0.08) 54%,
+    transparent 74%
+  );
+}
+
+.crimson-moon-svg {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 0 24px rgba(220, 38, 38, 0.78));
+}
+
+.crimson-moon-rotor {
+  transform-origin: 100px 100px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-theme="crimson"] .crimson-moon-rotor {
+    animation: sharinganIdleSpin 16s linear infinite;
+  }
+}
+
+.crimson-cloud {
+  position: absolute;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 2;
+  filter: blur(42px);
+  opacity: calc(0.68 * var(--crimson-scroll-fade, 1));
+}
+
+.crimson-cloud-1 {
+  width: 72vw;
+  height: 28vh;
+  top: 6vh;
+  left: -14vw;
+  background: radial-gradient(ellipse 65% 60% at 50% 50%, rgba(42, 6, 12, 0.88), rgba(127, 29, 29, 0.26) 56%, transparent 78%);
+}
+
+.crimson-cloud-2 {
+  width: 68vw;
+  height: 30vh;
+  top: 18vh;
+  right: -12vw;
+  background: radial-gradient(ellipse 62% 58% at 50% 50%, rgba(28, 4, 9, 0.86), rgba(153, 27, 27, 0.24) 55%, transparent 78%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .crimson-cloud-1 {
+    animation: crimsonCloudDrift 26s ease-in-out infinite alternate;
+  }
+  .crimson-cloud-2 {
+    animation: crimsonCloudDrift 32s ease-in-out -8s infinite alternate-reverse;
+  }
+}
+
+@keyframes crimsonCloudDrift {
+  from { transform: translate3d(-4%, 0, 0) scale(1); }
+  to { transform: translate3d(6%, 2.5%, 0) scale(1.06); }
+}
+
+.ruined-village-svg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: clamp(210px, 38vh, 380px);
+  z-index: 2;
+  opacity: calc(0.92 * var(--crimson-scroll-fade, 1));
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ruin-layer-far {
+    transform: translate3d(0, var(--px-far, 0px), 0);
+  }
+  .ruin-mist-band {
+    transform: translate3d(0, var(--px-mist, 0px), 0);
+  }
+  .ruin-layer-near {
+    transform: translate3d(0, var(--px-near, 0px), 0);
+  }
+}
+
+.crimson-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  pointer-events: none;
+}
+
+@media (max-width: 760px) {
+  .crimson-moon {
+    left: auto;
+    right: 8%;
+    top: 10%;
+    width: 62px;
+    transform: none;
+  }
+}
+
+/* Crimson Theme Design Tokens & UI Accents */
+html[data-theme="crimson"] {
+  --bg: #090305;
+  --bg-deep: #050103;
+  --surface: rgba(24, 7, 12, 0.78);
+  --surface-strong: rgba(34, 10, 17, 0.9);
+  --surface-solid: #16050a;
+  --heading: #f6f1eb;
+  --ivory: #f6f1eb;
+  --body: #d9c9ce;
+  --muted: #a68b93;
+  --accent: #ef4444;
+  --accent-strong: #b91c1c;
+  --accent-soft: #f87171;
+  --border: rgba(239, 68, 68, 0.2);
+  --border-strong: rgba(248, 113, 113, 0.34);
+  --border-accent: rgba(248, 113, 113, 0.52);
+  --focus: #f87171;
+}
+
+html[data-theme="crimson"] .bg-stage {
+  background: #090305;
+}
+
+html[data-theme="crimson"] .nav-capsule,
+html[data-theme="crimson"] .theme-lamp-btn,
+html[data-theme="crimson"] .utility-dock {
+  background: linear-gradient(180deg, rgba(32, 8, 14, 0.68) 0%, rgba(14, 3, 7, 0.8) 100%);
+  border-color: rgba(248, 113, 113, 0.24);
+}
+
+html[data-theme="crimson"] .nav-indicator {
+  background: linear-gradient(180deg, rgba(220, 38, 38, 0.34) 0%, rgba(153, 27, 27, 0.16) 100%);
+  border-color: rgba(248, 113, 113, 0.5);
+  box-shadow: inset 0 1px 0 rgba(254, 202, 202, 0.32), 0 0 18px rgba(220, 38, 38, 0.32);
+}
+
+html[data-theme="crimson"] .nav-indicator::after {
+  background: linear-gradient(90deg, transparent, #f87171, transparent);
+  box-shadow: 0 0 8px rgba(248, 113, 113, 0.9);
+}
+
+html[data-theme="crimson"] .scroll-progress {
+  background: linear-gradient(90deg, #991b1b 0%, #ef4444 65%, #fecaca 100%);
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.65);
+}
+
+html[data-theme="crimson"] .btn-primary {
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+  border-color: rgba(254, 202, 202, 0.32);
+  box-shadow: 0 10px 26px rgba(185, 28, 28, 0.38);
+}
+
+html[data-theme="crimson"] .btn-primary:hover {
+  background: linear-gradient(180deg, #f87171 0%, #dc2626 100%);
+}
+
+html[data-theme="crimson"] .credential-card,
+html[data-theme="crimson"] .stat-card,
+html[data-theme="crimson"] .spotlight-panel,
+html[data-theme="crimson"] .contact-panel,
+html[data-theme="crimson"] .project-card,
+html[data-theme="crimson"] .tech-inspector {
+  background: linear-gradient(180deg, rgba(28, 8, 14, 0.82) 0%, rgba(13, 3, 7, 0.9) 100%);
+  border-color: rgba(239, 68, 68, 0.22);
+}
+
+html[data-theme="crimson"] .exploded-showcase {
+  background: radial-gradient(ellipse 80% 70% at 50% 45%, rgba(153, 27, 27, 0.26), rgba(10, 3, 5, 0.92) 76%);
+}
+
+html[data-theme="crimson"] .exp-layer {
+  background: linear-gradient(145deg, rgba(36, 9, 16, 0.94) 0%, rgba(14, 3, 7, 0.96) 100%);
+  border-color: rgba(248, 113, 113, 0.3);
+}
+
+html[data-theme="crimson"] #tentang .portrait-aura-stage {
+  --pa-gunmetal: #4a232b;
+  --pa-silver: rgba(254, 202, 202, 0.5);
+  --pa-ice: #f87171;
+  --pa-cobalt: #dc2626;
+  --pa-cobalt-deep: #991b1b;
+  --pa-spark: #ffe4e6;
+  --pa-sun-accent: rgba(248, 113, 113, 0.72);
+}
+
+html[data-theme="crimson"] #tentang .portrait-aura-base {
+  background:
+    radial-gradient(ellipse 26% 36% at 27% 62%, rgba(220, 38, 38, 0.42), transparent 68%),
+    radial-gradient(ellipse 26% 34% at 73% 60%, rgba(185, 28, 28, 0.38), transparent 68%),
+    radial-gradient(ellipse 28% 20% at 36% 73%, rgba(248, 113, 113, 0.28), transparent 66%),
+    radial-gradient(ellipse 24% 18% at 64% 70%, rgba(153, 27, 27, 0.28), transparent 66%);
+}
+
+html[data-theme="crimson"] .hero-cursor-light {
+  background: radial-gradient(
+    380px circle at var(--hx, 50%) var(--hy, 40%),
+    rgba(239, 68, 68, 0.2),
+    rgba(185, 28, 28, 0.06) 45%,
+    transparent 72%
+  );
+}
+
+html[data-theme="crimson"] .nav-capsule::after,
+html[data-theme="crimson"] .tablist::after,
+html[data-theme="crimson"] .spotlight-panel::after,
+html[data-theme="crimson"] .contact-panel::after,
+html[data-theme="crimson"] .detail-image-frame::after,
+html[data-theme="crimson"] .id-card-face::after {
+  background: conic-gradient(
+    from var(--led-angle, 0deg),
+    transparent 0deg,
+    rgba(220, 38, 38, 0.16) 50deg,
+    rgba(248, 113, 113, 0.86) 86deg,
+    rgba(254, 226, 226, 0.72) 96deg,
+    rgba(185, 28, 28, 0.16) 132deg,
+    transparent 210deg,
+    transparent 360deg
+  );
+}

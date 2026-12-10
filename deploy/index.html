@@ -24,10 +24,15 @@
     document.documentElement.classList.add('js');
     try {
       var t = localStorage.getItem('drr_theme');
-      var theme = t === 'light' ? 'light' : 'dark';
+      var theme = t === 'light' ? 'light' : t === 'crimson' ? 'crimson' : 'dark';
       document.documentElement.dataset.theme = theme;
       var meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', theme === 'light' ? '#e7f0fa' : '#060912');
+      if (meta) {
+        meta.setAttribute(
+          'content',
+          theme === 'light' ? '#e7f0fa' : theme === 'crimson' ? '#0d0407' : '#060912'
+        );
+      }
 
       var params = new URLSearchParams(window.location.search);
       var forceIntro = params.get('intro') === '1';
@@ -166,6 +171,92 @@
       <!-- Interactive clouds, drifting wind leaves, and animated bird -->
       <canvas class="morning-canvas" id="morning-canvas"></canvas>
     </div>
+
+    <!-- Crimson Sharingan Layer (Blood Sky, Eerie Clouds, Ruined Village & Crow Swarms) -->
+    <div class="crimson-stage" id="crimson-stage">
+      <div class="crimson-sky"></div>
+      <div class="crimson-moon">
+        <div class="crimson-moon-halo"></div>
+        <svg class="crimson-moon-svg" viewBox="0 0 200 200" focusable="false">
+          <defs>
+            <radialGradient id="rinne-sharingan-grad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ff2e2e" />
+              <stop offset="58%" stop-color="#dc1c1c" />
+              <stop offset="90%" stop-color="#991212" />
+              <stop offset="100%" stop-color="#5c0808" />
+            </radialGradient>
+            <g id="rinne-tomoe">
+              <circle cx="0" cy="0" r="8.2" fill="#080203" />
+              <path d="M3.2,-6.8 C12.5,-7.6 15.2,2.4 6.2,8.8 C9.2,2.8 6.8,-1.8 2.2,-2.2 Z" fill="#080203" />
+            </g>
+          </defs>
+          <!-- Outer Rinne Sharingan disc -->
+          <circle cx="100" cy="100" r="92" fill="url(#rinne-sharingan-grad)" stroke="#080203" stroke-width="5" />
+          <!-- Rotating 3-ring 9-tomoe rotor -->
+          <g class="crimson-moon-rotor">
+            <!-- 3 concentric black rings -->
+            <circle cx="100" cy="100" r="76" fill="none" stroke="#080203" stroke-width="3.6" />
+            <circle cx="100" cy="100" r="52" fill="none" stroke="#080203" stroke-width="3.4" />
+            <circle cx="100" cy="100" r="28" fill="none" stroke="#080203" stroke-width="3.2" />
+
+            <!-- Inner ring: 3 tomoe (0, 120, 240 deg) -->
+            <g transform="translate(100 72)"><use href="#rinne-tomoe" transform="scale(0.84)" /></g>
+            <g transform="rotate(120 100 100) translate(100 72)"><use href="#rinne-tomoe" transform="scale(0.84)" /></g>
+            <g transform="rotate(240 100 100) translate(100 72)"><use href="#rinne-tomoe" transform="scale(0.84)" /></g>
+
+            <!-- Middle ring: 3 tomoe (60, 180, 300 deg) -->
+            <g transform="rotate(60 100 100) translate(100 48)"><use href="#rinne-tomoe" transform="scale(0.95)" /></g>
+            <g transform="rotate(180 100 100) translate(100 48)"><use href="#rinne-tomoe" transform="scale(0.95)" /></g>
+            <g transform="rotate(300 100 100) translate(100 48)"><use href="#rinne-tomoe" transform="scale(0.95)" /></g>
+
+            <!-- Outer ring: 3 tomoe (0, 120, 240 deg) -->
+            <g transform="translate(100 24)"><use href="#rinne-tomoe" /></g>
+            <g transform="rotate(120 100 100) translate(100 24)"><use href="#rinne-tomoe" /></g>
+            <g transform="rotate(240 100 100) translate(100 24)"><use href="#rinne-tomoe" /></g>
+          </g>
+          <!-- Center pupil -->
+          <circle cx="100" cy="100" r="10.5" fill="#080203" />
+        </svg>
+      </div>
+      <div class="crimson-cloud crimson-cloud-1"></div>
+      <div class="crimson-cloud crimson-cloud-2"></div>
+
+      <!-- Ruined Village Silhouette (100% Local Layered SVG) -->
+      <svg class="ruined-village-svg" viewBox="0 0 1440 420" preserveAspectRatio="xMidYMax slice" focusable="false">
+        <defs>
+          <linearGradient id="ruin-far" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#2a080f" stop-opacity="0.88" />
+            <stop offset="100%" stop-color="#120307" stop-opacity="0.96" />
+          </linearGradient>
+          <linearGradient id="ruin-near" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#140307" stop-opacity="0.96" />
+            <stop offset="100%" stop-color="#060103" stop-opacity="1" />
+          </linearGradient>
+          <linearGradient id="ruin-mist" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#991b1b" stop-opacity="0" />
+            <stop offset="55%" stop-color="#7f1d1d" stop-opacity="0.28" />
+            <stop offset="100%" stop-color="#090204" stop-opacity="0.92" />
+          </linearGradient>
+        </defs>
+        <!-- Far jagged hills & shattered roofs -->
+        <path class="ruin-layer-far" fill="url(#ruin-far)" d="M0,290 L70,262 L115,274 L140,224 L175,212 L205,236 L220,270 L310,256 L360,218 L415,244 L455,204 L485,208 L496,246 L585,264 L645,228 L710,252 L770,212 L825,222 L855,262 L945,248 L1015,206 L1068,236 L1120,258 L1190,218 L1245,232 L1310,264 L1380,226 L1440,248 L1440,420 L0,420 Z" />
+        <!-- Eerie crimson valley smoke -->
+        <rect class="ruin-mist-band" x="0" y="235" width="1440" height="185" fill="url(#ruin-mist)" />
+        <!-- Near ruined village: broken pagoda eaves, collapsed beams, crooked torii & dead trees -->
+        <path class="ruin-layer-near" fill="url(#ruin-near)" d="M0,342 L38,334 L52,282 L26,276 L94,244 L148,266 L132,276 L144,322 L195,336 L210,294 L238,298 L242,334 L274,332 L286,262 L268,256 L272,246 L354,252 L352,262 L334,264 L338,328 L420,348 L466,316 L478,274 L512,260 L544,284 L536,330 L612,354 L660,336 L686,294 L718,308 L732,344 L828,358 L874,316 L886,268 L866,262 L936,232 L988,254 L972,264 L980,322 L1042,346 L1098,306 L1132,318 L1148,348 L1212,334 L1234,274 L1214,268 L1278,242 L1338,268 L1318,276 L1326,332 L1392,344 L1440,328 L1440,420 L0,420 Z" />
+        <!-- Cracked timber rafters & dead branch silhouettes -->
+        <g stroke="#1c0409" stroke-width="3.2" stroke-linecap="round" fill="none" opacity="0.9">
+          <path d="M182,332 L198,276 L216,256" />
+          <path d="M196,292 L176,274" />
+          <path d="M624,352 L640,298 L656,282" />
+          <path d="M1066,342 L1082,288 L1100,270" />
+          <path d="M1080,302 L1060,286" />
+        </g>
+      </svg>
+
+      <!-- Multi-directional organic crow swarms & drifting crimson ash -->
+      <canvas class="crimson-canvas" id="crimson-canvas"></canvas>
+    </div>
   </div>
 
   <!-- Floating Capsule Navbar + Pull-Cord Lamp Theme Switch -->
@@ -202,6 +293,46 @@
             <path class="lamp-cord-knob" id="lamp-cord-knob" d="M30,43 C32.5,46 32.8,49.5 30,50.5 C27.2,49.5 27.5,46 30,43 Z" />
           </svg>
         </span>
+      </button>
+      <button
+        type="button"
+        class="theme-sharingan-btn"
+        id="theme-sharingan-btn"
+        aria-pressed="false"
+        aria-label="Aktifkan mode Crimson Sharingan"
+        title="Mode Crimson Sharingan"
+      >
+        <svg class="sharingan-svg" viewBox="0 0 48 48" width="28" height="28" aria-hidden="true">
+          <defs>
+            <radialGradient id="sharingan-iris" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#ef4444" />
+              <stop offset="68%" stop-color="#b91c1c" />
+              <stop offset="100%" stop-color="#450a0a" />
+            </radialGradient>
+          </defs>
+          <!-- Outer eye iris -->
+          <circle cx="24" cy="24" r="21" fill="url(#sharingan-iris)" stroke="#090204" stroke-width="2.4" />
+          <!-- Rotating 3-tomoe ring -->
+          <g class="sharingan-rotor" id="sharingan-rotor">
+            <circle cx="24" cy="24" r="12.5" fill="none" stroke="#0b0204" stroke-width="1.6" opacity="0.88" />
+            <!-- 3 curved tomoe evenly spaced at 120deg -->
+            <g transform="translate(24 11.5)">
+              <circle cx="0" cy="0" r="3.1" fill="#090204" />
+              <path d="M1.2,-2.2 C4.6,-2.4 5.4,1.2 2.4,3.4 C3.4,1.2 2.6,-0.4 0.8,-0.6 Z" fill="#090204" />
+            </g>
+            <g transform="rotate(120 24 24) translate(24 11.5)">
+              <circle cx="0" cy="0" r="3.1" fill="#090204" />
+              <path d="M1.2,-2.2 C4.6,-2.4 5.4,1.2 2.4,3.4 C3.4,1.2 2.6,-0.4 0.8,-0.6 Z" fill="#090204" />
+            </g>
+            <g transform="rotate(240 24 24) translate(24 11.5)">
+              <circle cx="0" cy="0" r="3.1" fill="#090204" />
+              <path d="M1.2,-2.2 C4.6,-2.4 5.4,1.2 2.4,3.4 C3.4,1.2 2.6,-0.4 0.8,-0.6 Z" fill="#090204" />
+            </g>
+          </g>
+          <!-- Center black pupil + subtle crimson glint -->
+          <circle cx="24" cy="24" r="4.2" fill="#090204" />
+          <circle cx="20" cy="19" r="1.4" fill="rgba(255, 255, 255, 0.55)" />
+        </svg>
       </button>
     </div>
   </header>

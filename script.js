@@ -479,6 +479,7 @@
   let mountBmcSimulation = () => {};
   let setNightEngineActive = () => {};
   let setMorningEngineActive = () => {};
+  let setCrimsonEngineActive = () => {};
   let clearClickFeedback = () => {};
   let triggerClickBurstAt = () => {};
   let isThemeTransitioning = false;
@@ -552,8 +553,8 @@
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(520, now);
       osc.frequency.exponentialRampToValueAtTime(280, now + 0.032);
-      gain.gain.setValueAtTime(0.045, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.036);
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(now);
@@ -570,8 +571,8 @@
         osc.type = 'sine';
         osc.frequency.setValueAtTime(idx === 0 ? 780 : 460, now + offset);
         osc.frequency.exponentialRampToValueAtTime(idx === 0 ? 220 : 140, now + offset + 0.028);
-        gain.gain.setValueAtTime(idx === 0 ? 0.055 : 0.04, now + offset);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.032);
+        gain.gain.setValueAtTime(idx === 0 ? 0.22 : 0.16, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.036);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(now + offset);
@@ -595,7 +596,7 @@
       filter.frequency.setValueAtTime(1400, now);
       filter.frequency.exponentialRampToValueAtTime(620, now + 0.065);
       const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.045, now);
+      gain.gain.setValueAtTime(0.22, now);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
       noise.connect(filter);
       filter.connect(gain);
@@ -611,7 +612,7 @@
       osc.type = 'sine';
       osc.frequency.setValueAtTime(420, now);
       osc.frequency.exponentialRampToValueAtTime(640, now + 0.055);
-      gain.gain.setValueAtTime(0.038, now);
+      gain.gain.setValueAtTime(0.16, now);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -2048,6 +2049,7 @@
      ========================================================= */
   const initThemeController = () => {
     const btn = document.getElementById('theme-lamp-btn');
+    const sharinganBtn = document.getElementById('theme-sharingan-btn');
     const assembly = document.getElementById('lamp-assembly');
     const cordLine = document.getElementById('lamp-cord-line');
     const cordKnob = document.getElementById('lamp-cord-knob');
@@ -2059,13 +2061,23 @@
 
     let themeSeq = 0;
     let phaseTimer = 0;
+    const rawInitial = document.documentElement.dataset.theme;
     let currentTheme =
-      document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+      rawInitial === 'light' ? 'light' : rawInitial === 'crimson' ? 'crimson' : 'dark';
+    let lastNormalTheme = currentTheme === 'light' ? 'light' : 'dark';
 
     const updateButtonA11y = (theme) => {
       const nextLabel =
         theme === 'light' ? 'Aktifkan mode gelap' : 'Aktifkan mode terang';
       btn.setAttribute('aria-label', nextLabel);
+      if (sharinganBtn) {
+        const isCrimson = theme === 'crimson';
+        sharinganBtn.setAttribute('aria-pressed', String(isCrimson));
+        sharinganBtn.setAttribute(
+          'aria-label',
+          isCrimson ? 'Keluar dari mode Crimson Sharingan' : 'Aktifkan mode Crimson Sharingan'
+        );
+      }
     };
 
     const triggerLampSway = () => {
@@ -2092,13 +2104,24 @@
       const seq = themeSeq;
       window.clearTimeout(phaseTimer);
 
-      currentTheme = nextTheme === 'light' ? 'light' : 'dark';
+      currentTheme =
+        nextTheme === 'light' ? 'light' : nextTheme === 'crimson' ? 'crimson' : 'dark';
+      if (currentTheme !== 'crimson') {
+        lastNormalTheme = currentTheme;
+      }
       document.documentElement.dataset.theme = currentTheme;
       updateButtonA11y(currentTheme);
 
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta) {
-        meta.setAttribute('content', currentTheme === 'light' ? '#e7f0fa' : '#060912');
+        meta.setAttribute(
+          'content',
+          currentTheme === 'light'
+            ? '#e7f0fa'
+            : currentTheme === 'crimson'
+            ? '#0d0407'
+            : '#060912'
+        );
       }
 
       if (persist) {
@@ -2108,14 +2131,19 @@
       }
 
       if (deferEngines) {
-        // Pause canvas loops during View Transition so GPU composites static snapshots at 60fps
+        // Pause all atmosphere canvas loops during View Transition for 60fps GPU compositing
         setNightEngineActive(false);
         setMorningEngineActive(false);
+        setCrimsonEngineActive(false);
         return;
       }
 
-      if (currentTheme === 'light') {
-        // Choreographed Night -> Morning: stars fade, then morning wind begins
+      if (currentTheme === 'crimson') {
+        setNightEngineActive(false);
+        setMorningEngineActive(false);
+        setCrimsonEngineActive(true);
+      } else if (currentTheme === 'light') {
+        setCrimsonEngineActive(false);
         if (!animate || reducedMotion) {
           setNightEngineActive(false);
           setMorningEngineActive(true);
@@ -2127,7 +2155,7 @@
           }, 260);
         }
       } else {
-        // Choreographed Morning -> Night: morning stops, sky darkens, then stars & meteor return
+        setCrimsonEngineActive(false);
         setMorningEngineActive(false);
         if (!animate || reducedMotion) {
           setNightEngineActive(true, { resetMeteors: false });
@@ -2141,22 +2169,22 @@
     };
 
     let activeViewTransition = null;
-    const toggleTheme = () => {
-      const next = currentTheme === 'light' ? 'dark' : 'light';
+    const transitionToTheme = (
+      next,
+      { originEl = btn, shrink = false, onAfter = null } = {}
+    ) => {
       clearClickFeedback();
-      uiSound.playLampClick();
-      const rect = btn.getBoundingClientRect();
+      const rect = (originEl || btn).getBoundingClientRect();
       const originX = rect.left + rect.width / 2;
-      const originY = rect.top + rect.height * 0.44;
+      const originY =
+        originEl === btn ? rect.top + rect.height * 0.44 : rect.top + rect.height / 2;
 
       if (!document.startViewTransition || reducedMotion) {
         applyTheme(next, { persist: true, animate: true });
-        triggerLampSway();
-        triggerClickBurstAt(originX, rect.bottom - 6, next, true);
+        if (typeof onAfter === 'function') onAfter(originX, rect.bottom - 6, next);
         return;
       }
 
-      // If user clicks rapidly mid-transition, skip previous transition cleanly
       if (activeViewTransition && typeof activeViewTransition.skipTransition === 'function') {
         activeViewTransition.skipTransition();
       }
@@ -2165,21 +2193,19 @@
         Math.max(originX, window.innerWidth - originX),
         Math.max(originY, window.innerHeight - originY)
       );
-      const isShrinkingToDark = next === 'dark';
       const rootEl = document.documentElement;
       isThemeTransitioning = true;
       rootEl.classList.add('is-theme-transitioning');
-      rootEl.classList.toggle('theme-transition-shrink', isShrinkingToDark);
+      rootEl.classList.toggle('theme-transition-shrink', shrink);
 
       const transition = document.startViewTransition(() => {
-        // Snap DOM & theme variables immediately + pause canvas engines for zero mid-transition repaints
         applyTheme(next, { persist: true, animate: false, deferEngines: true });
       });
       activeViewTransition = transition;
 
       transition.ready
         .then(() => {
-          const clipFrames = isShrinkingToDark
+          const clipFrames = shrink
             ? [
                 `circle(${maxRadius.toFixed(1)}px at ${originX.toFixed(1)}px ${originY.toFixed(1)}px)`,
                 `circle(0px at ${originX.toFixed(1)}px ${originY.toFixed(1)}px)`
@@ -2192,12 +2218,12 @@
           rootEl.animate(
             { clipPath: clipFrames },
             {
-              duration: isShrinkingToDark ? 420 : 450,
-              easing: isShrinkingToDark
+              duration: shrink ? 420 : 460,
+              easing: shrink
                 ? 'cubic-bezier(0.32, 0, 0.2, 1)'
                 : 'cubic-bezier(0.22, 1, 0.36, 1)',
               fill: 'forwards',
-              pseudoElement: isShrinkingToDark
+              pseudoElement: shrink
                 ? '::view-transition-old(root)'
                 : '::view-transition-new(root)'
             }
@@ -2209,18 +2235,48 @@
         if (activeViewTransition === transition) activeViewTransition = null;
         isThemeTransitioning = false;
         rootEl.classList.remove('is-theme-transitioning', 'theme-transition-shrink');
-        // Resume the active atmosphere canvas right after the circular sweep lands
-        if (currentTheme === 'light') {
-          setNightEngineActive(false);
-          setMorningEngineActive(true);
-        } else {
-          setMorningEngineActive(false);
-          setNightEngineActive(true, { resetMeteors: false });
-        }
-        triggerLampSway();
-        triggerClickBurstAt(originX, rect.bottom - 6, currentTheme, true);
+        setNightEngineActive(currentTheme === 'dark', { resetMeteors: false });
+        setMorningEngineActive(currentTheme === 'light');
+        setCrimsonEngineActive(currentTheme === 'crimson');
+        if (typeof onAfter === 'function') onAfter(originX, rect.bottom - 6, currentTheme);
       });
     };
+
+    const toggleTheme = () => {
+      const next = currentTheme === 'light' ? 'dark' : 'light';
+      uiSound.playLampClick();
+      transitionToTheme(next, {
+        originEl: btn,
+        shrink: next === 'dark',
+        onAfter: (ox, oy, themeNow) => {
+          triggerLampSway();
+          triggerClickBurstAt(ox, oy, themeNow, true);
+        }
+      });
+    };
+
+    if (sharinganBtn) {
+      sharinganBtn.addEventListener('click', () => {
+        const enteringCrimson = currentTheme !== 'crimson';
+        const next = enteringCrimson ? 'crimson' : lastNormalTheme || 'dark';
+
+        if (!reducedMotion) {
+          sharinganBtn.classList.remove('is-activating');
+          void sharinganBtn.offsetWidth;
+          sharinganBtn.classList.add('is-activating');
+          window.setTimeout(() => sharinganBtn.classList.remove('is-activating'), 560);
+        }
+
+        if (typeof window.__playSharinganShingg === 'function') {
+          window.__playSharinganShingg();
+        }
+
+        transitionToTheme(next, {
+          originEl: sharinganBtn,
+          shrink: !enteringCrimson
+        });
+      });
+    }
 
     // Dual interaction: click/tap/keyboard OR pull-cord drag (24-36px)
     // Guaranteed 1 physical action = 1 toggle (suppresses trailing click after drag)
@@ -4472,7 +4528,9 @@
 
     const drawSmokeFrame = (advance = true) => {
       if (!ctx || sw <= 0 || sh <= 0) return;
-      const isLight = document.documentElement.dataset.theme === 'light';
+      const curTheme = document.documentElement.dataset.theme;
+      const isLight = curTheme === 'light';
+      const isCrimson = curTheme === 'crimson';
       const mobile = isMobile();
 
       if (advance) {
@@ -4552,6 +4610,12 @@
           g.addColorStop(0.52, `rgba(130, 154, 178, ${(a0 * 0.48).toFixed(3)})`);
           g.addColorStop(0.84, `rgba(148, 170, 192, ${(a0 * 0.12).toFixed(3)})`);
           g.addColorStop(1, 'rgba(148, 170, 192, 0)');
+        } else if (isCrimson) {
+          const a0 = (0.68 + pool.boost * 0.16) * pool.strength * safeFade;
+          g.addColorStop(0, `rgba(42, 6, 12, ${a0.toFixed(3)})`);
+          g.addColorStop(0.46, `rgba(185, 28, 28, ${(a0 * 0.44).toFixed(3)})`);
+          g.addColorStop(0.8, `rgba(127, 29, 29, ${(a0 * 0.14).toFixed(3)})`);
+          g.addColorStop(1, 'rgba(24, 4, 8, 0)');
         } else {
           const a0 = (0.64 + pool.boost * 0.16) * pool.strength * safeFade;
           g.addColorStop(0, `rgba(14, 34, 68, ${a0.toFixed(3)})`);
@@ -4627,6 +4691,12 @@
           bodyGrad.addColorStop(0.52, `rgba(148, 170, 192, ${(coreA * 0.58).toFixed(3)})`);
           bodyGrad.addColorStop(0.84, `rgba(176, 194, 212, ${(coreA * 0.16).toFixed(3)})`);
           bodyGrad.addColorStop(1, 'rgba(180, 198, 214, 0)');
+        } else if (isCrimson) {
+          const coreA = (0.64 + sideBoost * 0.18) * finalAlpha;
+          bodyGrad.addColorStop(0, `rgba(34, 5, 10, ${coreA.toFixed(3)})`);
+          bodyGrad.addColorStop(0.48, `rgba(165, 24, 32, ${(coreA * 0.62).toFixed(3)})`);
+          bodyGrad.addColorStop(0.82, `rgba(110, 18, 26, ${(coreA * 0.18).toFixed(3)})`);
+          bodyGrad.addColorStop(1, 'rgba(28, 4, 8, 0)');
         } else {
           const coreA = (0.62 + sideBoost * 0.18) * finalAlpha;
           bodyGrad.addColorStop(0, `rgba(9, 20, 42, ${coreA.toFixed(3)})`);
@@ -4644,6 +4714,8 @@
         const rimAlpha = (isLight ? 0.54 : 0.46) * finalAlpha * (1 + sideBoost * 0.5);
         ctx.strokeStyle = isLight
           ? `rgba(255, 250, 240, ${Math.min(0.85, rimAlpha).toFixed(3)})`
+          : isCrimson
+          ? `rgba(252, 165, 165, ${Math.min(0.84, rimAlpha).toFixed(3)})`
           : `rgba(156, 218, 255, ${Math.min(0.82, rimAlpha).toFixed(3)})`;
         ctx.lineWidth = p.isThinTendril ? 1.1 : 1.5;
         ctx.lineCap = 'round';
@@ -5541,6 +5613,20 @@
       },
       {
         group: 'Aksi Cepat',
+        title:
+          document.documentElement.dataset.theme === 'crimson'
+            ? 'Keluar dari Mode Crimson Sharingan'
+            : 'Aktifkan Mode Crimson Sharingan',
+        sub: 'Langit merah gerhana, desa hancur, dan kawanan gagak',
+        hint: 'Sharingan',
+        keywords: 'sharingan crimson merah gagak itachi genjutsu tema',
+        run: () => {
+          const eyeBtn = document.getElementById('theme-sharingan-btn');
+          if (eyeBtn) eyeBtn.click();
+        }
+      },
+      {
+        group: 'Aksi Cepat',
         title: uiSound.enabled ? 'Matikan Suara Antarmuka' : 'Aktifkan Suara Antarmuka',
         sub: 'Efek suara klik halus berbasis Web Audio API',
         hint: 'Audio',
@@ -6129,6 +6215,351 @@
   };
 
   /* =========================================================
+     CRIMSON SHARINGAN WORLD: MULTI-DIRECTIONAL CROWS & SHINGG AUDIO
+     ========================================================= */
+  const initCrimsonScene = () => {
+    const stageEl = document.getElementById('crimson-stage');
+    const canvas = document.getElementById('crimson-canvas');
+    if (!stageEl || !canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    // --- Sharingan "Shingg!" & Organic Crow Caw Audio Engine ---
+    let audioCtx = null;
+    let customShinggSrc = null;
+    let customCrowSrc = null;
+
+    const getCrimsonAudioCtx = () => {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      if (!audioCtx) {
+        try {
+          audioCtx = new Ctx();
+        } catch (_) {
+          return null;
+        }
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    };
+
+    const probeOptionalSfx = async (baseName) => {
+      for (const ext of ['mp3', 'm4a', 'ogg', 'wav', 'webm', 'aac', 'flac', 'opus']) {
+        const url = `assets/audio/${baseName}.${ext}`;
+        try {
+          const res = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+          if (res.ok && !(res.headers.get('content-type') || '').includes('text/html')) {
+            return url;
+          }
+        } catch (_) {}
+      }
+      return null;
+    };
+
+    probeOptionalSfx('sharingan').then((src) => {
+      customShinggSrc = src;
+    });
+    probeOptionalSfx('crow').then((src) => {
+      customCrowSrc = src;
+    });
+
+    // Plays user's downloaded real Sharingan activation sound from assets/audio/sharingan.*
+    const playSharinganShingg = () => {
+      if (!customShinggSrc) return;
+      const a = new Audio(customShinggSrc);
+      a.volume = 1.0;
+      a.play().catch(() => {});
+    };
+
+    window.__playSharinganShingg = playSharinganShingg;
+
+    let activeCrowAudio = null;
+    const stopCrowAudio = () => {
+      if (activeCrowAudio) {
+        try {
+          activeCrowAudio.pause();
+          activeCrowAudio.currentTime = 0;
+        } catch (_) {}
+        activeCrowAudio = null;
+      }
+    };
+
+    // Plays user's downloaded real crow sound from assets/audio/crow.*
+    const playCrowCaw = () => {
+      if (!active || document.hidden || !customCrowSrc) return;
+      stopCrowAudio();
+      const a = new Audio(customCrowSrc);
+      a.volume = 0.9 + Math.random() * 0.1;
+      a.playbackRate = 0.92 + Math.random() * 0.16;
+      activeCrowAudio = a;
+      a.onended = () => {
+        if (activeCrowAudio === a) activeCrowAudio = null;
+      };
+      a.play().catch(() => {});
+    };
+
+    // --- Organic Multi-Directional Crow Flock & Crimson Ash Engine ---
+    let w = 0;
+    let h = 0;
+    let crows = [];
+    let ashes = [];
+    let active = false;
+    let rafId = 0;
+    let crowTimer = 0;
+
+    const spawnCrow = (preseed = false) => {
+      const mobile = window.innerWidth <= 760;
+      const tierRoll = Math.random();
+      const tier = tierRoll < 0.42 ? 0 : tierRoll < 0.84 ? 1 : 2;
+      const scale =
+        tier === 0
+          ? 0.55 + Math.random() * 0.25
+          : tier === 1
+          ? 0.9 + Math.random() * 0.35
+          : 1.45 + Math.random() * 0.45;
+      const speedBase =
+        (tier === 0 ? 1.15 : tier === 1 ? 2.1 : 3.3) * (mobile ? 0.82 : 1);
+
+      const route = Math.floor(Math.random() * 6);
+      let x = 0;
+      let y = 0;
+      let vx = 0;
+      let vy = 0;
+
+      if (route === 0) {
+        x = preseed ? Math.random() * w : -60 * scale;
+        y = h * (0.1 + Math.random() * 0.65);
+        vx = speedBase * (0.85 + Math.random() * 0.4);
+        vy = (Math.random() - 0.5) * 0.65;
+      } else if (route === 1) {
+        x = preseed ? Math.random() * w : w + 60 * scale;
+        y = h * (0.08 + Math.random() * 0.68);
+        vx = -speedBase * (0.85 + Math.random() * 0.4);
+        vy = (Math.random() - 0.5) * 0.65;
+      } else if (route === 2) {
+        x = preseed ? Math.random() * w : -40 + Math.random() * (w * 0.35);
+        y = preseed ? Math.random() * h * 0.75 : -40 * scale;
+        vx = speedBase * (0.78 + Math.random() * 0.35);
+        vy = speedBase * (0.28 + Math.random() * 0.26);
+      } else if (route === 3) {
+        x = preseed ? Math.random() * w : w * 0.65 + Math.random() * (w * 0.4);
+        y = preseed ? Math.random() * h * 0.75 : -40 * scale;
+        vx = -speedBase * (0.78 + Math.random() * 0.35);
+        vy = speedBase * (0.28 + Math.random() * 0.26);
+      } else if (route === 4) {
+        x = preseed ? Math.random() * w : Math.random() * (w * 0.45);
+        y = preseed ? h * (0.25 + Math.random() * 0.65) : h + 40 * scale;
+        vx = speedBase * (0.65 + Math.random() * 0.4);
+        vy = -speedBase * (0.42 + Math.random() * 0.28);
+      } else {
+        x = preseed ? Math.random() * w : w * 0.55 + Math.random() * (w * 0.45);
+        y = preseed ? h * (0.25 + Math.random() * 0.65) : h + 40 * scale;
+        vx = -speedBase * (0.65 + Math.random() * 0.4);
+        vy = -speedBase * (0.42 + Math.random() * 0.28);
+      }
+
+      return {
+        tier,
+        scale,
+        x,
+        y,
+        vx,
+        vy,
+        curveFreq: 0.012 + Math.random() * 0.018,
+        curveAmp: 0.35 + Math.random() * 0.65,
+        curvePhase: Math.random() * Math.PI * 2,
+        flapPhase: Math.random() * Math.PI * 2,
+        flapSpeed: 0.14 + Math.random() * 0.09,
+        glideTimer: Math.floor(Math.random() * 90),
+        gliding: false,
+        alpha: tier === 0 ? 0.52 : tier === 1 ? 0.82 : 0.94
+      };
+    };
+
+    const spawnAsh = (preseed = false) => ({
+      x: Math.random() * w,
+      y: preseed ? Math.random() * h : h + 12,
+      vx: (Math.random() - 0.5) * 0.55,
+      vy: -(0.35 + Math.random() * 0.85),
+      size: 1.1 + Math.random() * 2.1,
+      phase: Math.random() * Math.PI * 2,
+      crimson: Math.random() < 0.65,
+      alpha: 0.3 + Math.random() * 0.55
+    });
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = Math.floor(w * dpr);
+      canvas.height = Math.floor(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const mobile = w <= 760;
+      const crowCount = mobile ? 18 : 34;
+      const ashCount = mobile ? 18 : 36;
+      crows = Array.from({ length: crowCount }, () => spawnCrow(true));
+      ashes = Array.from({ length: ashCount }, () => spawnAsh(true));
+    };
+
+    const drawCrow = (c) => {
+      const facingLeft = c.vx < 0;
+      const bankAngle = Math.atan2(c.vy, Math.abs(c.vx)) * 0.55;
+      const flap = c.gliding ? 0.18 : Math.sin(c.flapPhase);
+
+      ctx.save();
+      ctx.translate(c.x, c.y);
+      if (facingLeft) ctx.scale(-1, 1);
+      ctx.rotate(bankAngle);
+      ctx.scale(c.scale, c.scale);
+      ctx.globalAlpha = c.alpha;
+
+      ctx.fillStyle = c.tier === 0 ? '#180408' : '#080204';
+      ctx.beginPath();
+      ctx.moveTo(12, -1);
+      ctx.quadraticCurveTo(6, -4.2, 0, -2.8);
+      ctx.quadraticCurveTo(-8, -2, -15, -4.5);
+      ctx.lineTo(-13, 0.5);
+      ctx.lineTo(-16, 3.6);
+      ctx.quadraticCurveTo(-6, 3.4, 3, 2.6);
+      ctx.quadraticCurveTo(8, 2.2, 12, -1);
+      ctx.closePath();
+      ctx.fill();
+
+      const backWingY = -12 * flap - 2;
+      ctx.beginPath();
+      ctx.moveTo(1, -1.5);
+      ctx.quadraticCurveTo(-3, backWingY * 0.9, -11, backWingY);
+      ctx.quadraticCurveTo(-5, backWingY * 0.35, -3, -0.5);
+      ctx.closePath();
+      ctx.fill();
+
+      const frontWingY = -16 * flap - 1.5;
+      ctx.beginPath();
+      ctx.moveTo(3, 0);
+      ctx.quadraticCurveTo(-2, frontWingY * 0.85, -14, frontWingY);
+      ctx.quadraticCurveTo(-7, frontWingY * 0.32, -4, 1.4);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.34)';
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(3, -0.8);
+      ctx.quadraticCurveTo(-2, frontWingY * 0.84, -13, frontWingY);
+      ctx.stroke();
+
+      ctx.restore();
+    };
+
+    const scheduleNextCaw = () => {
+      window.clearTimeout(crowTimer);
+      if (!active) return;
+      const delay = 2200 + Math.random() * 3000;
+      crowTimer = window.setTimeout(() => {
+        playCrowCaw();
+        scheduleNextCaw();
+      }, delay);
+    };
+
+    const syncScrollFade = () => {
+      const y = window.scrollY;
+      const vh = window.innerHeight || 800;
+      const fade = Math.max(0.28, 1 - (y / (vh * 1.35)) * 0.72);
+      stageEl.style.setProperty('--crimson-scroll-fade', fade.toFixed(3));
+    };
+
+    const loop = () => {
+      rafId = 0;
+      if (!active || document.hidden) return;
+
+      ctx.clearRect(0, 0, w, h);
+
+      for (let i = 0; i < ashes.length; i += 1) {
+        const a = ashes[i];
+        a.phase += 0.03;
+        a.x += a.vx + Math.sin(a.phase) * 0.3;
+        a.y += a.vy;
+        if (a.y < -14 || a.x < -20 || a.x > w + 20) {
+          ashes[i] = spawnAsh(false);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = a.alpha;
+        ctx.fillStyle = a.crimson ? '#ef4444' : '#fca5a5';
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, a.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const margin = 120;
+      for (let i = 0; i < crows.length; i += 1) {
+        const c = crows[i];
+        c.curvePhase += c.curveFreq;
+        c.x += c.vx;
+        c.y += c.vy + Math.sin(c.curvePhase) * c.curveAmp;
+
+        c.glideTimer -= 1;
+        if (c.glideTimer <= 0) {
+          c.gliding = !c.gliding && Math.random() < 0.45;
+          c.glideTimer = c.gliding ? 28 + Math.floor(Math.random() * 38) : 45 + Math.floor(Math.random() * 85);
+        }
+        if (!c.gliding) {
+          c.flapPhase += c.flapSpeed;
+        }
+
+        if (c.x < -margin || c.x > w + margin || c.y < -margin || c.y > h + margin) {
+          crows[i] = spawnCrow(false);
+          continue;
+        }
+
+        drawCrow(c);
+      }
+
+      rafId = requestAnimationFrame(loop);
+    };
+
+    setCrimsonEngineActive = (on) => {
+      const next = Boolean(on) && !reducedMotion;
+      if (next === active) return;
+      active = next;
+      if (active) {
+        if (w <= 0) resize();
+        syncScrollFade();
+        if (!rafId && !document.hidden) rafId = requestAnimationFrame(loop);
+        window.clearTimeout(crowTimer);
+        crowTimer = window.setTimeout(() => {
+          playCrowCaw();
+          scheduleNextCaw();
+        }, 450);
+      } else {
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = 0;
+        window.clearTimeout(crowTimer);
+        crowTimer = 0;
+        stopCrowAudio();
+        ctx.clearRect(0, 0, w, h);
+      }
+    };
+
+    window.addEventListener('resize', resize, { passive: true });
+    window.addEventListener('scroll', syncScrollFade, { passive: true });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        stopCrowAudio();
+      } else if (active && !rafId) {
+        rafId = requestAnimationFrame(loop);
+      }
+    });
+
+    resize();
+    syncScrollFade();
+  };
+
+  /* =========================================================
      INIT ALL
      ========================================================= */
   const yearEl = document.getElementById('year');
@@ -6147,6 +6578,7 @@
   initProjectCardExperience();
   initParticlesAndMeteors();
   initMorningScene();
+  initCrimsonScene();
   initClickFeedback();
   initThemeController();
   initAboutPortraitAura();
