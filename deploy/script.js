@@ -154,6 +154,48 @@
         { label: 'Buka Live Demo', href: 'https://imkul7.github.io/edugate/', primary: true },
         { label: 'Lihat GitHub', href: 'https://github.com/imKul7/edugate', primary: false }
       ]
+    },
+    {
+      id: 'inventra',
+      category: 'Web Fullstack',
+      title: 'INVENTRA',
+      detailTitle: 'INVENTRA — Sistem Informasi Persediaan Barang Dagang',
+      role: 'Proyek mata kuliah Interaksi Manusia dan Komputer (IMK).',
+      cardSummary:
+        'Aplikasi inventori untuk mencatat barang masuk dan keluar, memantau saldo stok, dan menemukan produk yang perlu dipesan kembali.',
+      context:
+        'INVENTRA saya kembangkan untuk mata kuliah Interaksi Manusia dan Komputer (IMK). Pengguna dapat mencatat pergerakan barang, memeriksa saldo stok, dan melihat produk yang mencapai ambang pemesanan kembali. Antarmuka React terhubung ke API Laravel, dan setiap transaksi yang berhasil disimpan di database.',
+      flowHeading: 'Contoh alur stok',
+      flow:
+        'Stok awal 10 unit. Setelah 5 unit masuk dan 4 unit keluar, saldo menjadi 11 unit. Saat pengguna mencoba mengeluarkan 12 unit, aplikasi menolak transaksi. Setelah halaman dimuat ulang, saldo tetap 11 unit.',
+      featuresHeading: 'Fitur Utama',
+      features: [
+        'Mengelola data barang.',
+        'Mencatat barang masuk dan keluar dengan validasi ketersediaan stok.',
+        'Menyimulasikan input kode barcode saat memasukkan data barang.',
+        'Menampilkan rekomendasi restock berdasarkan ambang stok minimum.',
+        'Mengekspor laporan ke PDF dan Excel.'
+      ],
+      tech: ['React', 'Vite', 'JavaScript', 'Laravel 12', 'Laravel Sanctum'],
+      staticImages: [
+        {
+          src: 'assets/projects/inventra/dashboard.png',
+          label: 'Dashboard INVENTRA dengan ringkasan persediaan dan saldo stok.'
+        },
+        {
+          src: 'assets/projects/inventra/data-barang.png',
+          label: 'Halaman Data Barang INVENTRA dengan daftar barang persediaan.'
+        },
+        {
+          src: 'assets/projects/inventra/laporan.png',
+          label: 'Halaman Laporan INVENTRA untuk meninjau laporan persediaan.'
+        }
+      ],
+      liveUrl: 'https://inventra-fullstack.vercel.app',
+      liveLabel: 'Lihat Demo',
+      actions: [
+        { label: 'Lihat Demo', href: 'https://inventra-fullstack.vercel.app', primary: true }
+      ]
     }
   ];
 
@@ -219,8 +261,24 @@
   /* =========================================================
      DYNAMIC CATALOG, TECH STACK & STATS RENDERING
      ========================================================= */
+  const isValidExternalUrl = (url) => {
+    if (typeof url !== 'string') return false;
+    const trimmed = url.trim();
+    if (!/^https?:\/\//i.test(trimmed)) return false;
+    if (/(example\.com|placeholder|your-|localhost|127\.0\.0\.1|\btodo\b|\btbd\b)/i.test(trimmed)) {
+      return false;
+    }
+    try {
+      const parsed = new URL(trimmed);
+      return Boolean(parsed.hostname && parsed.hostname.includes('.'));
+    } catch (_) {
+      return false;
+    }
+  };
+
   const normalizeTechName = (raw) => {
     const clean = raw.trim();
+    if (/sanctum/i.test(clean)) return 'Sanctum';
     if (/^laravel\b/i.test(clean)) return 'Laravel';
     if (/^mysql$/i.test(clean)) return 'MySQL';
     if (/^mariadb$/i.test(clean)) return 'MariaDB';
@@ -305,7 +363,9 @@
         img.decoding = 'async';
         img.width = 640;
         img.height = 360;
-        img.alt = `Tampilan aplikasi ${project.title}`;
+        img.alt =
+          (project.staticImages && project.staticImages[0]?.label) ||
+          `Tampilan aplikasi ${project.title}`;
 
         const slideImg = document.createElement('img');
         slideImg.className = 'project-slide-img';
@@ -360,13 +420,16 @@
           '<span>Lihat Detail</span><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
         actions.appendChild(detailBtn);
 
-        if (project.liveUrl) {
+        if (isValidExternalUrl(project.liveUrl)) {
           const liveLink = document.createElement('a');
           liveLink.className = 'project-live-link';
-          liveLink.href = project.liveUrl;
+          liveLink.href = project.liveUrl.trim();
           liveLink.target = '_blank';
           liveLink.rel = 'noopener noreferrer';
-          liveLink.textContent = 'Live Demo';
+          liveLink.textContent = project.liveLabel || 'Live Demo';
+          liveLink.addEventListener('click', (event) => {
+            event.stopPropagation();
+          });
           actions.appendChild(liveLink);
         }
 
@@ -4034,6 +4097,7 @@
   const detailRole = document.getElementById('detail-role');
   const detailContext = document.getElementById('detail-context');
   const detailFlowBlock = document.getElementById('detail-flow-block');
+  const detailFlowHeading = document.getElementById('detail-flow-heading');
   const detailFlow = document.getElementById('detail-flow');
   const detailFeaturesHeading = document.getElementById('detail-features-heading');
   const detailFeatures = document.getElementById('detail-features');
@@ -4139,7 +4203,7 @@
 
       if (detailCrumb) detailCrumb.textContent = data.title;
       if (detailCategory) detailCategory.textContent = data.category || '';
-      if (detailTitle) detailTitle.textContent = data.title;
+      if (detailTitle) detailTitle.textContent = data.detailTitle || data.title;
 
       if (detailRole) {
         if (data.role) {
@@ -4155,6 +4219,9 @@
 
       if (detailFlowBlock && detailFlow) {
         if (data.flow) {
+          if (detailFlowHeading) {
+            detailFlowHeading.textContent = data.flowHeading || 'Alur Penggunaan';
+          }
           detailFlow.textContent = data.flow;
           detailFlowBlock.hidden = false;
         } else {
@@ -4179,16 +4246,19 @@
       }
 
       if (detailActions) {
-        const hasExternal = Array.isArray(data.actions) && data.actions.length > 0;
+        const validActions = Array.isArray(data.actions)
+          ? data.actions.filter((act) => act && isValidExternalUrl(act.href))
+          : [];
+        const hasExternal = validActions.length > 0;
         const parts = [];
 
         if (hasExternal) {
-          const primaryAct = data.actions.find((a) => a.primary);
-          const secondaryActs = data.actions.filter((a) => !a.primary);
+          const primaryAct = validActions.find((a) => a.primary);
+          const secondaryActs = validActions.filter((a) => !a.primary);
 
           if (primaryAct) {
             parts.push(
-              `<a class="btn btn-primary" href="${primaryAct.href}" target="_blank" rel="noopener noreferrer">${primaryAct.label}</a>`
+              `<a class="btn btn-primary" href="${primaryAct.href.trim()}" target="_blank" rel="noopener noreferrer">${primaryAct.label}</a>`
             );
           }
           parts.push(
@@ -4196,7 +4266,7 @@
           );
           secondaryActs.forEach((act) => {
             parts.push(
-              `<a class="btn btn-ghost" href="${act.href}" target="_blank" rel="noopener noreferrer">${act.label}</a>`
+              `<a class="btn btn-ghost" href="${act.href.trim()}" target="_blank" rel="noopener noreferrer">${act.label}</a>`
             );
           });
         } else {
@@ -4220,7 +4290,9 @@
       if (hasLiveSourceCover && detailImage && detailVisual) {
         // Seed immediately from card cover so View Transition can morph smoothly without waiting
         detailImage.src = sourceCardImg.src;
-        detailImage.alt = `Tampilan aplikasi ${data.title}`;
+        detailImage.alt =
+          (data.staticImages && data.staticImages[0]?.label) ||
+          `Tampilan aplikasi ${data.title}`;
         detailVisual.hidden = false;
         if (detailGrid) detailGrid.classList.remove('is-text-only');
       } else {
