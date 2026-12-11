@@ -479,14 +479,13 @@ html.skip-intro .preloader {
     0 2px 8px rgba(0, 0, 0, 0.24),
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
     inset 0 -1px 0 rgba(118, 174, 255, 0.08);
-  backdrop-filter: blur(22px) saturate(165%);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
   overflow: hidden;
   transition:
-    background 320ms ease,
-    border-color 320ms ease,
-    box-shadow 320ms ease,
-    backdrop-filter 320ms ease;
+    background 260ms ease,
+    border-color 260ms ease,
+    box-shadow 260ms ease;
 }
 
 .site-header.is-scrolled .nav-capsule {
@@ -501,8 +500,6 @@ html.skip-intro .preloader {
     0 1px 0 rgba(255, 255, 255, 0.06),
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
     inset 0 -1px 0 rgba(118, 174, 255, 0.12);
-  backdrop-filter: blur(28px) saturate(185%);
-  -webkit-backdrop-filter: blur(28px) saturate(185%);
 }
 
 .nav-indicator {
@@ -3379,7 +3376,18 @@ html[data-theme="light"] .footer-brand-ext {
 
 html[data-theme="light"] .night-stage {
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
+}
+
+/* Pause GPU animations on inactive background stages to prevent off-theme overdraw */
+html:not([data-theme="dark"]) .night-stage,
+html:not([data-theme="dark"]) .night-stage *,
+html:not([data-theme="light"]) .morning-stage,
+html:not([data-theme="light"]) .morning-stage *,
+html:not([data-theme="crimson"]) .crimson-stage,
+html:not([data-theme="crimson"]) .crimson-stage * {
+  animation-play-state: paused !important;
 }
 
 html[data-theme="light"] .morning-stage {
@@ -3564,17 +3572,17 @@ html[data-theme="light"] .mountain-svg {
   box-shadow:
     0 14px 32px rgba(0, 0, 0, 0.42),
     inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  backdrop-filter: blur(22px) saturate(165%);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
   cursor: pointer;
   touch-action: none;
   overflow: visible;
   display: grid;
   place-items: start center;
   transition:
-    background 280ms ease,
-    border-color 280ms ease,
-    box-shadow 280ms ease;
+    background 260ms ease,
+    border-color 260ms ease,
+    box-shadow 260ms ease;
 }
 
 .site-header.is-scrolled .theme-lamp-btn {
@@ -3584,8 +3592,6 @@ html[data-theme="light"] .mountain-svg {
     rgba(7, 12, 26, 0.84) 100%
   );
   border-color: rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(28px) saturate(185%);
-  -webkit-backdrop-filter: blur(28px) saturate(185%);
 }
 
 .theme-lamp-btn:hover {
@@ -3820,8 +3826,8 @@ html[data-theme="light"] .nav-capsule {
     0 2px 6px rgba(15, 33, 66, 0.05),
     inset 0 1px 0 rgba(255, 255, 255, 0.96),
     inset 0 -1px 0 rgba(20, 35, 62, 0.06);
-  backdrop-filter: blur(22px) saturate(175%);
-  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  backdrop-filter: blur(14px) saturate(165%);
+  -webkit-backdrop-filter: blur(14px) saturate(165%);
 }
 
 html[data-theme="light"] .site-header.is-scrolled .nav-capsule {
@@ -3835,8 +3841,6 @@ html[data-theme="light"] .site-header.is-scrolled .nav-capsule {
     0 14px 34px rgba(15, 33, 66, 0.15),
     0 2px 6px rgba(15, 33, 66, 0.06),
     inset 0 1px 0 rgba(255, 255, 255, 0.98);
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
 }
 
 html[data-theme="light"] .site-header.is-scrolled .theme-lamp-btn {
@@ -5369,6 +5373,14 @@ html.is-theme-transitioning *::after {
   transition-duration: 0s !important;
   transition-delay: 0s !important;
   animation-play-state: paused !important;
+}
+
+html.is-theme-transitioning .nav-capsule,
+html.is-theme-transitioning .theme-lamp-btn,
+html.is-theme-transitioning .theme-sharingan-btn,
+html.is-theme-transitioning .utility-dock {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 ::view-transition-old(root),

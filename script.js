@@ -1894,28 +1894,15 @@
       return clickAudioCtx;
     };
 
-    const probeClickSfx = async (baseName) => {
-      for (const ext of ['mp3', 'm4a', 'ogg', 'wav', 'webm', 'aac', 'flac', 'opus']) {
-        const url = `assets/audio/${baseName}.${ext}`;
-        try {
-          const res = await fetch(url, { method: 'HEAD', cache: 'no-store' });
-          if (res.ok && !(res.headers.get('content-type') || '').includes('text/html')) {
-            return url;
-          }
-        } catch (_) {}
-      }
-      return null;
+    // Optional custom audio overrides (leave empty to use zero-latency Web Audio synths without 404 network probes)
+    const OPTIONAL_CLICK_AUDIO = {
+      fire: null,
+      night: null,
+      morning: null
     };
-
-    probeClickSfx('fire').then((src) => {
-      customFireSrc = src;
-    });
-    probeClickSfx('click-night').then((src) => {
-      customNightClickSrc = src;
-    });
-    probeClickSfx('click-morning').then((src) => {
-      customMorningClickSrc = src;
-    });
+    customFireSrc = OPTIONAL_CLICK_AUDIO.fire;
+    customNightClickSrc = OPTIONAL_CLICK_AUDIO.night;
+    customMorningClickSrc = OPTIONAL_CLICK_AUDIO.morning;
 
     const canPlayClickSfx = () => {
       const nowMs = performance.now();
@@ -5650,32 +5637,39 @@
   /* =========================================================
      DROP-IN CUSTOM ICON SLOTS (assets/icons/<name>.*)
      ========================================================= */
+  const KNOWN_CUSTOM_ICONS = {
+    academic: 'assets/icons/academic.png',
+    cv: 'assets/icons/cv.svg',
+    email: 'assets/icons/email.svg',
+    github: 'assets/icons/github.svg',
+    'kul-dev': 'assets/icons/kul-dev.png',
+    laravel: 'assets/icons/laravel.svg',
+    projects: 'assets/icons/projects.png',
+    'tab-proyek': 'assets/icons/tab-proyek.svg',
+    'tab-teknologi': 'assets/icons/tab-teknologi.svg',
+    whatsapp: 'assets/icons/whatsapp.svg',
+    workflow: 'assets/icons/workflow.png'
+  };
+
   const initCustomIconSlots = () => {
     const slots = [...document.querySelectorAll('[data-custom-icon]')];
     if (!slots.length) return;
-    const exts = ['webp', 'png', 'svg', 'jpg'];
 
-    slots.forEach(async (slot) => {
+    slots.forEach((slot) => {
       const name = slot.getAttribute('data-custom-icon');
-      if (!name) return;
-      for (const ext of exts) {
-        const src = `assets/icons/${name}.${ext}`;
-        const ok = await probeImage(src);
-        if (ok) {
-          const img = document.createElement('img');
-          img.className = 'custom-slot-img';
-          img.src = ok;
-          img.alt = '';
-          img.decoding = 'async';
-          img.loading = 'lazy';
-          slot.querySelectorAll('svg').forEach((svg) => {
-            svg.style.display = 'none';
-          });
-          slot.appendChild(img);
-          slot.classList.add('has-custom-icon');
-          return;
-        }
-      }
+      const src = name ? KNOWN_CUSTOM_ICONS[name] : null;
+      if (!src) return;
+      const img = document.createElement('img');
+      img.className = 'custom-slot-img';
+      img.src = src;
+      img.alt = '';
+      img.decoding = 'async';
+      img.loading = 'lazy';
+      slot.querySelectorAll('svg').forEach((svg) => {
+        svg.style.display = 'none';
+      });
+      slot.appendChild(img);
+      slot.classList.add('has-custom-icon');
     });
   };
 
